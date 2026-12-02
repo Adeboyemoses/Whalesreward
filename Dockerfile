@@ -21,11 +21,18 @@ COPY public ./public
 RUN pnpm build \
     && pnpm exec esbuild jobs/admin-mail.ts jobs/orphans.ts jobs/reconcile-uploads.ts --bundle --platform=node --format=esm --packages=external --outdir=jobs --out-extension:.js=.mjs
 
+FROM base AS prod-dependencies
+COPY package.json pnpm-lock.yaml .nvmrc ./
+RUN test "$(cat .nvmrc)" = "$(node --version | cut -c 2-)" \
+    && test "$(node -p 'require("./package.json").packageManager')" = "pnpm@$(pnpm --version)" \
+    && pnpm install --prod --frozen-lockfile \
+    && pnpm exec prisma --version
+
 FROM base AS runtime
 ENV NODE_ENV=production PORT=8080 HOSTNAME=0.0.0.0
 # Prisma CLI and pg are intentionally included for migration and seed jobs.
-COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
-COPY --from=dependencies --chown=node:node /app/package.json /app/pnpm-lock.yaml ./
+COPY --from=prod-dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --from=prod-dependencies --chown=node:node /app/package.json /app/pnpm-lock.yaml ./
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build --chown=node:node /app/next.config.ts ./next.config.ts
 COPY --from=build --chown=node:node /app/public ./public

@@ -38,9 +38,15 @@ importers:
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       pino:
         specifier: 10.4.0
         version: 10.4.0
+      prisma:
+        specifier: 7.10.1
+        version: 7.10.1(@types/node@26.6.6)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -108,18 +114,12 @@ importers:
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
       postcss:
         specifier: 8.5.32
         version: 8.5.32
       prettier:
         specifier: 3.9.10
         version: 3.9.10
-      prisma:
-        specifier: 7.10.1
-        version: 7.10.1(@types/node@26.6.6)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
       tailwindcss:
         specifier: 4.3.4
         version: 4.3.4
