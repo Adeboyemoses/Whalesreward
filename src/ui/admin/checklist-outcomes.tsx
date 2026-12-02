@@ -62,11 +62,76 @@ const reasons: Record<string, string> = {
     "An unavailable-phone proposal is awaiting a decision.",
   exclusion_unusable: "Earlier evidence is stale. Review this phone again.",
 };
+function ChecklistOutcomeRow({
+  c,
+  asOf,
+}: {
+  c: z.infer<typeof checklistProjectionSchema>["checks"][number];
+  asOf: string;
+}) {
+  return (
+    <section
+      className="wr-checklist-row"
+      data-outcome={c.outcome}
+      key={c.name}
+    >
+      <h4>{checkLabels[c.name]}</h4>
+      <StatusPill
+        tone={
+          c.outcome === "resolved"
+            ? "synced"
+            : c.outcome === "unresolved"
+              ? "held"
+              : "neutral"
+        }
+      >
+        {c.outcome === "resolved"
+          ? `Resolved as of ${adminTime(asOf)}`
+          : c.outcome === "not_applicable"
+            ? "Not applicable"
+            : "Blocked"}
+      </StatusPill>
+      <KeyValueList
+        items={[
+          {
+            label: `Checked ${c.unit}`,
+            value: c.checked ?? "Not evaluable",
+          },
+          {
+            label: `Blocking ${c.unit}`,
+            value: c.blocking ?? "Not evaluable",
+          },
+        ]}
+      />
+      {c.reasonCodes.map((r) => (
+        <p className="wr-checklist-reason" key={r}>
+          {reasons[r]}
+        </p>
+      ))}
+      {c.access === "restricted" && (
+        <p className="wr-help">
+          Contact an authorized reviewer to resolve this check.
+        </p>
+      )}
+      {c.links.map((l) => (
+        <p className="wr-checklist-link" key={l.href + l.label}>
+          <Link href={l.href}>{l.label}</Link>
+        </p>
+      ))}
+    </section>
+  );
+}
 export function LiveChecks({
   projection,
 }: {
   projection: z.infer<typeof checklistProjectionSchema>;
 }) {
+  const serverChecks = projection.checks.filter(
+    (c) => c.name !== "phone_census",
+  );
+  const phoneChecks = projection.checks.filter(
+    (c) => c.name === "phone_census",
+  );
   return (
     <section aria-label="Finalization checklist">
       <h3>Finalization checklist</h3>
@@ -79,51 +144,30 @@ export function LiveChecks({
         until inspected.
       </p>
       <div className="wr-checklist-outcomes">
-        {projection.checks.map((c) => (
-          <section className="wr-checklist-row" key={c.name}>
-            <h4>{checkLabels[c.name]}</h4>
-            <StatusPill
-              tone={
-                c.outcome === "resolved"
-                  ? "synced"
-                  : c.outcome === "unresolved"
-                    ? "held"
-                    : "neutral"
-              }
-            >
-              {c.outcome === "resolved"
-                ? `Resolved as of ${adminTime(projection.view.asOf)}`
-                : c.outcome === "not_applicable"
-                  ? "Not applicable"
-                  : "Blocked"}
-            </StatusPill>
-            <KeyValueList
-              items={[
-                {
-                  label: `Checked ${c.unit}`,
-                  value: c.checked ?? "Not evaluable",
-                },
-                {
-                  label: `Blocking ${c.unit}`,
-                  value: c.blocking ?? "Not evaluable",
-                },
-              ]}
+        <div className="wr-wizard-stage-group" id="step-reviews">
+          <p className="wr-wizard-stage-kicker">
+            Stage 1 · Campaign timing &amp; server reviews
+          </p>
+          {serverChecks.map((c) => (
+            <ChecklistOutcomeRow
+              key={c.name}
+              c={c}
+              asOf={projection.view.asOf}
             />
-            {c.reasonCodes.map((r) => (
-              <p key={r}>{reasons[r]}</p>
-            ))}
-            {c.access === "restricted" && (
-              <p className="wr-help">
-                Contact an authorized reviewer to resolve this check.
-              </p>
-            )}
-            {c.links.map((l) => (
-              <p key={l.href + l.label}>
-                <Link href={l.href}>{l.label}</Link>
-              </p>
-            ))}
-          </section>
-        ))}
+          ))}
+        </div>
+        <div className="wr-wizard-stage-group" id="step-phones">
+          <p className="wr-wizard-stage-kicker">
+            Stage 2 · Physical phone census &amp; inspection
+          </p>
+          {phoneChecks.map((c) => (
+            <ChecklistOutcomeRow
+              key={c.name}
+              c={c}
+              asOf={projection.view.asOf}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );

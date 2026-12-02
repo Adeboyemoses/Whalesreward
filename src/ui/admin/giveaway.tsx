@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import Link from "next/link";
+import { AlertCircle, Check, Clock } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { AdminSession } from "@/client/admin-session";
 import {
@@ -151,6 +152,163 @@ const blockerCopy: Record<string, string> = {
   phone_exclusion_pending:
     "An unavailable-phone proposal is awaiting a decision.",
 };
+type WizardStepState = "done" | "current" | "blocked" | "pending";
+type WizardStep = {
+  number: string;
+  title: string;
+  detail: string;
+  state: WizardStepState;
+  href?: string;
+};
+function WizardStepper({
+  projection,
+  canPrepare,
+  confirmView,
+  hasPreview,
+  hasSavedSnapshot,
+  justSaved,
+}: {
+  projection: z.infer<typeof checklistProjectionSchema>;
+  canPrepare: boolean;
+  confirmView: boolean;
+  hasPreview: boolean;
+  hasSavedSnapshot: boolean;
+  justSaved: boolean;
+}) {
+  const serverChecks = projection.checks.filter(
+    (c) => c.name !== "phone_census",
+  );
+  const serverClearedCount = serverChecks.filter(
+    (c) => c.outcome === "resolved" || c.outcome === "not_applicable",
+  ).length;
+  const stage1Done =
+    serverChecks.length > 0 && serverClearedCount === serverChecks.length;
+  const stage1Blocked = serverChecks.some((c) => c.outcome === "unresolved");
+  const phoneCheck = projection.checks.find((c) => c.name === "phone_census");
+  const stage2Done =
+    phoneCheck?.outcome === "resolved" && phoneCheck.checked !== null;
+  const stage2State: WizardStepState = stage2Done
+    ? "done"
+    : stage1Done
+      ? "current"
+      : phoneCheck?.outcome === "unresolved"
+        ? "blocked"
+        : "pending";
+  const stage3Done = confirmView || hasPreview || justSaved;
+  const stage3State: WizardStepState = stage3Done
+    ? "done"
+    : canPrepare
+      ? "current"
+      : "pending";
+  const stage4State: WizardStepState = confirmView
+    ? "current"
+    : justSaved
+      ? "done"
+      : "pending";
+  const steps: WizardStep[] = [
+    {
+      number: "1",
+      title: "Timing & server reviews",
+      detail: stage1Done
+        ? `All ${serverChecks.length} checks cleared`
+        : `${serverClearedCount} of ${serverChecks.length} checks cleared`,
+      state: stage1Done ? "done" : stage1Blocked ? "blocked" : "current",
+      href: !confirmView ? "#step-reviews" : undefined,
+    },
+    {
+      number: "2",
+      title: "Phone census & checks",
+      detail: stage2Done
+        ? "Phone census verified"
+        : phoneCheck?.outcome === "unresolved"
+          ? "Action needed"
+          : "Pending inspection",
+      state: stage2State,
+      href: !confirmView ? "#step-phones" : undefined,
+    },
+    {
+      number: "3",
+      title: hasSavedSnapshot ? "Prepare revision" : "Prepare preview",
+      detail: confirmView
+        ? "Preview ready"
+        : justSaved
+          ? "Snapshot saved"
+          : hasPreview
+            ? "Prepared in session"
+            : canPrepare
+              ? "Enter reason to prepare"
+              : "Unlocks after Steps 1 & 2",
+      state: stage3State,
+      href: !confirmView ? "#step-prepare" : undefined,
+    },
+    {
+      number: "4",
+      title: hasSavedSnapshot ? "Confirm & save revision" : "Confirm & save",
+      detail: confirmView
+        ? "Save immutable snapshot"
+        : justSaved
+          ? "Snapshot recorded"
+          : hasSavedSnapshot
+            ? "Review & save revision"
+            : "Review & confirm snapshot",
+      state: stage4State,
+    },
+  ];
+  const stepLabel = (s: WizardStepState) =>
+    s === "done"
+      ? "Done"
+      : s === "blocked"
+        ? "Blocked"
+        : s === "current"
+          ? "Current"
+          : "Pending";
+  return (
+    <nav aria-label="Finalization progress" className="wr-wizard-stepper">
+      <ol className="wr-wizard-steps">
+        {steps.map((step) => {
+          const inner = (
+            <>
+              <span className="wr-wizard-step-badge" aria-hidden="true">
+                {step.state === "done" ? (
+                  <Check size={16} strokeWidth={2.25} />
+                ) : step.state === "blocked" ? (
+                  <AlertCircle size={16} strokeWidth={2} />
+                ) : step.state === "pending" ? (
+                  <Clock size={15} strokeWidth={2} />
+                ) : (
+                  step.number
+                )}
+              </span>
+              <span className="wr-wizard-step-body">
+                <span className="wr-wizard-step-title">{step.title}</span>
+                <span className="wr-wizard-step-detail">{step.detail}</span>
+              </span>
+              <span className="wr-wizard-step-status">
+                {stepLabel(step.state)}
+              </span>
+            </>
+          );
+          return (
+            <li
+              key={step.number}
+              className="wr-wizard-step"
+              data-state={step.state}
+              aria-current={step.state === "current" ? "step" : undefined}
+            >
+              {step.href ? (
+                <a className="wr-wizard-step-link" href={step.href}>
+                  {inner}
+                </a>
+              ) : (
+                <div className="wr-wizard-step-link">{inner}</div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
 function ReadinessSheet({
   ready,
   session,
@@ -248,56 +406,61 @@ function ReadinessSheet({
       )}
 
       <LiveChecks projection={projection} />
-      <div className="wr-row wr-giveaway-actions">
-        {session.role?.isOwner &&
-          session.permissions?.includes("settings") &&
-          sales && (
+      <section
+        className="wr-wizard-phone-box"
+        aria-label="Phone census controls"
+      >
+        <div className="wr-row wr-giveaway-actions">
+          {session.role?.isOwner &&
+            session.permissions?.includes("settings") &&
+            sales && (
+              <Link
+                className="wr-btn wr-btn-secondary"
+                href="/admin/leaderboards/finalize/manager"
+              >
+                Campaign station manager
+              </Link>
+            )}
+          {sales && (
             <Link
               className="wr-btn wr-btn-secondary"
-              href="/admin/leaderboards/finalize/manager"
+              href="/admin/leaderboards/finalize/phones"
             >
-              Campaign station manager
+              Phone census
             </Link>
           )}
-        {sales && (
-          <Link
-            className="wr-btn wr-btn-secondary"
-            href="/admin/leaderboards/finalize/phones"
-          >
-            Phone census
-          </Link>
-        )}
-      </div>
-      <KeyValueList
-        items={[
-          {
-            label: "Phone evidence",
-            value: adminAction(ready.phoneCheck.state),
-          },
-          {
-            label: "Designated manager ID",
-            value: ready.phoneCheck.managerAdminId ?? "Not designated",
-            mono: true,
-          },
-          {
-            label: "Census version",
-            value: String(ready.phoneCheck.censusVersion),
-          },
-          {
-            label: "Phone check ID",
-            value: ready.phoneCheck.phoneCheckId ?? "None",
-            mono: true,
-          },
-          {
-            label: "Pending unavailable-phone proposals",
-            value: ready.phoneCheck.pendingExclusions,
-          },
-        ]}
-      />
-      <p className="wr-help">
-        Unsent sales still only on phones are unknown until inspected. Server
-        counts do not prove a phone is empty.
-      </p>
+        </div>
+        <KeyValueList
+          items={[
+            {
+              label: "Phone evidence",
+              value: adminAction(ready.phoneCheck.state),
+            },
+            {
+              label: "Designated manager ID",
+              value: ready.phoneCheck.managerAdminId ?? "Not designated",
+              mono: true,
+            },
+            {
+              label: "Census version",
+              value: String(ready.phoneCheck.censusVersion),
+            },
+            {
+              label: "Phone check ID",
+              value: ready.phoneCheck.phoneCheckId ?? "None",
+              mono: true,
+            },
+            {
+              label: "Pending unavailable-phone proposals",
+              value: ready.phoneCheck.pendingExclusions,
+            },
+          ]}
+        />
+        <p className="wr-help">
+          Unsent sales still only on phones are unknown until inspected. Server
+          counts do not prove a phone is empty.
+        </p>
+      </section>
     </Sheet>
   );
 }
@@ -603,7 +766,21 @@ export function GiveawayPage({
           historical and bound to this preview.
         </Notice>
       )}
-      <div className="wr-two-col">
+      {ready && result.data?.projection && (
+        <WizardStepper
+          projection={result.data.projection}
+          canPrepare={ready.canPrepare}
+          confirmView={confirmView}
+          hasPreview={!!draft.preview}
+          hasSavedSnapshot={!!campaign?.latestSnapshotId}
+          justSaved={
+            !!draft.savedId &&
+            draft.savedId === campaign?.latestSnapshotId &&
+            draft.message.startsWith("Snapshot ")
+          }
+        />
+      )}
+      <div className="wr-two-col wr-wizard-workspace">
         {ready && result.data?.projection && (
           <ReadinessSheet
             ready={ready}
@@ -696,19 +873,114 @@ export function GiveawayPage({
           </Sheet>
         ) : (
           campaign && (
-            <History
-              key={campaign.id + ":" + campaign.latestSnapshotId}
-              campaign={campaign}
-              selectedId={draft.savedId}
-              onSelect={(id) => {
-                update({ ...draft, savedId: id });
-              }}
-            />
+            <aside className="wr-wizard-rail" aria-label="Prepare and history">
+              <div className="wr-wizard-stage-card" id="step-prepare">
+                {draft.preview && (
+                  <Sheet title="Prepared preview">
+                    <p>
+                      A frozen preview is available in this signed-in session.
+                    </p>
+                    <Link
+                      className="wr-btn wr-btn-secondary"
+                      href={"/admin/leaderboards/finalize/confirm" + suffix}
+                    >
+                      Resume snapshot review
+                    </Link>
+                  </Sheet>
+                )}
+                {draft.stopped && !draft.pending && (
+                  <Sheet title="Refresh checks required">
+                    <p>
+                      Check states changed before preparation finished. Reload
+                      live checks before preparing another preview.
+                    </p>
+                    <Button variant="secondary" onClick={fresh}>
+                      Refresh checks and review again
+                    </Button>
+                  </Sheet>
+                )}
+                {!draft.preview && ready && !draft.stopped && (
+                  <Sheet
+                    title={
+                      campaign.latestSnapshotId
+                        ? "Prepare audited revision"
+                        : "Review final snapshot"
+                    }
+                    badge={
+                      <StatusPill
+                        small
+                        tone={ready.canPrepare ? "synced" : "neutral"}
+                      >
+                        {ready.canPrepare ? "Step 3 · Ready" : "Step 3 · Locked"}
+                      </StatusPill>
+                    }
+                  >
+                    <p>
+                      Preparation records reconciliation and a preview. It does
+                      not save a final result or change any purchase. A reason
+                      alone cannot certify unresolved work.
+                    </p>
+                    {allowed ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void prepare();
+                        }}
+                      >
+                        <Reason
+                          label={
+                            campaign.latestSnapshotId
+                              ? "Revision reason"
+                              : "Reconciliation reason"
+                          }
+                          value={draft.reason}
+                          onChange={(reason) => update({ ...draft, reason })}
+                          disabled={locked}
+                        />
+                        {!ready.canPrepare && (
+                          <p className="wr-help">
+                            Resolve blockers in Steps 1 and 2 to unlock preview
+                            preparation.
+                          </p>
+                        )}
+                        <Button
+                          type="submit"
+                          loading={busy}
+                          disabled={
+                            locked || !ready.canPrepare || !draft.reason.trim()
+                          }
+                        >
+                          {campaign.latestSnapshotId
+                            ? "Prepare audited revision"
+                            : "Review final snapshot"}
+                        </Button>
+                      </form>
+                    ) : (
+                      <p>
+                        Your current permissions do not allow{" "}
+                        {campaign.latestSnapshotId
+                          ? "giveaway revisions"
+                          : "giveaway finalization"}
+                        . These permissions are granted separately.
+                      </p>
+                    )}
+                  </Sheet>
+                )}
+              </div>
+              <History
+                key={campaign.id + ":" + campaign.latestSnapshotId}
+                campaign={campaign}
+                selectedId={draft.savedId}
+                onSelect={(id) => {
+                  update({ ...draft, savedId: id });
+                }}
+              />
+            </aside>
           )
         )}
       </div>
       {!confirmView && campaign && (
-        <>
+        <div className="wr-wizard-archive">
           {session.permissions?.includes("sales") && historicalIds.latest && (
             <section aria-label="Latest historical reconciliation">
               <h2>Latest historical reconciliation</h2>
@@ -736,82 +1008,13 @@ export function GiveawayPage({
               session={session}
             />
           )}
-          {draft.preview && (
-            <Sheet title="Prepared preview">
-              <p>A frozen preview is available in this signed-in session.</p>
-              <Link
-                className="wr-btn wr-btn-secondary"
-                href={"/admin/leaderboards/finalize/confirm" + suffix}
-              >
-                Resume snapshot review
-              </Link>
-            </Sheet>
-          )}
-          {draft.stopped && !draft.pending && (
-            <Button variant="secondary" onClick={fresh}>
-              Refresh checks and review again
-            </Button>
-          )}
-          {!draft.preview && ready && !draft.stopped && (
-            <Sheet
-              title={
-                campaign.latestSnapshotId
-                  ? "Prepare audited revision"
-                  : "Review final snapshot"
-              }
-            >
-              <p>
-                Preparation records reconciliation and a preview. It does not
-                save a final result or change any purchase. A reason alone
-                cannot certify unresolved work.
-              </p>
-              {allowed ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void prepare();
-                  }}
-                >
-                  <Reason
-                    label={
-                      campaign.latestSnapshotId
-                        ? "Revision reason"
-                        : "Reconciliation reason"
-                    }
-                    value={draft.reason}
-                    onChange={(reason) => update({ ...draft, reason })}
-                    disabled={locked}
-                  />
-                  <Button
-                    type="submit"
-                    loading={busy}
-                    disabled={
-                      locked || !ready.canPrepare || !draft.reason.trim()
-                    }
-                  >
-                    {campaign.latestSnapshotId
-                      ? "Prepare audited revision"
-                      : "Review final snapshot"}
-                  </Button>
-                </form>
-              ) : (
-                <p>
-                  Your current permissions do not allow{" "}
-                  {campaign.latestSnapshotId
-                    ? "giveaway revisions"
-                    : "giveaway finalization"}
-                  . These permissions are granted separately.
-                </p>
-              )}
-            </Sheet>
-          )}
           <LiveRanking
             key={campaign.id + ":" + category}
             campaignId={campaign.id}
             category={category}
             caption="Preview ranking · not final"
           />
-        </>
+        </div>
       )}
       {confirmView && draft.preview && (
         <>
