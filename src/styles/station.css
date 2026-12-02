@@ -14,7 +14,7 @@
 }
 .wr-station .wr-sheet > h2 {
   margin-top: 0;
-  margin-bottom: var(--space-5);
+  margin-bottom: 0;
 }
 .wr-station .wr-sheet form,
 .wr-station-form {

@@ -1235,3 +1235,236 @@ body {
     align-items: center;
   }
 }
+
+/* Admin Portal comprehensive polish (typography, spacing, alignment, forms, toolbars, tables). */
+.wr-admin-shell .wr-main {
+  padding: var(--space-7) var(--space-8) var(--space-10);
+  gap: var(--space-6);
+}
+.wr-admin-shell .wr-main > *:not(.wr-admin-access-tabs) {
+  width: 100%;
+  max-width: 1200px;
+}
+.wr-admin-shell .wr-pagehead {
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--line-100);
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+.wr-admin-shell .wr-page-title {
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+}
+.wr-admin-shell .wr-pagehead .wr-secondary {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.wr-admin-shell .wr-sheet {
+  padding: var(--space-6);
+  gap: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+.wr-admin-shell .wr-sheet > h2 {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 700;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line-100);
+  gap: var(--space-3);
+}
+.wr-admin-shell .wr-sheet h3 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.wr-admin-shell form:not(.wr-toolbar):not(.wr-sales-toolbar):not(.wr-audit-toolbar) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.wr-admin-shell form:not(.wr-toolbar):not(.wr-sales-toolbar):not(.wr-audit-toolbar) > .wr-btn[type="submit"],
+.wr-admin-shell .wr-main > .wr-btn,
+.wr-admin-shell .wr-main > a.wr-btn,
+.wr-admin-shell .wr-sheet > .wr-btn,
+.wr-admin-shell .wr-sheet > a.wr-btn,
+.wr-admin-shell .wr-sales > .wr-btn,
+.wr-admin-shell .wr-sales > a.wr-btn,
+.wr-admin-shell .wr-report-page > .wr-btn,
+.wr-admin-shell .wr-customers-cards > .wr-btn,
+.wr-admin-shell .wr-giveaway-page > .wr-btn,
+.wr-admin-shell .wr-settings > .wr-btn,
+.wr-admin-shell .wr-settings > a.wr-btn {
+  align-self: flex-start;
+}
+.wr-admin-shell .wr-overview-customer {
+  align-items: flex-start;
+}
+.wr-admin-shell .wr-overview-customer .wr-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-500);
+  margin-top: 2px;
+}
+.wr-admin-shell .wr-field {
+  gap: 6px;
+  min-width: 0;
+}
+.wr-admin-shell .wr-label {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink-700);
+}
+.wr-admin-shell .wr-input {
+  border-color: #cbd5e1;
+  padding-inline: 12px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.wr-admin-shell .wr-input:hover:not(:disabled):not([readonly]) {
+  border-color: var(--line-300);
+}
+.wr-admin-shell .wr-input:focus {
+  outline: none;
+  border-color: var(--whale-600);
+  box-shadow: 0 0 0 3px rgba(15, 76, 129, 0.14);
+}
+.wr-admin-shell textarea.wr-input {
+  height: auto;
+  min-height: 96px;
+  padding: var(--space-3);
+  line-height: 1.5;
+  resize: vertical;
+}
+.wr-admin-shell .wr-select {
+  padding-right: 40px;
+  cursor: pointer;
+}
+.wr-admin-shell .wr-btn {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.wr-admin-shell .wr-btn-secondary {
+  border-color: #cbd5e1;
+}
+.wr-admin-shell .wr-admin-access-card,
+.wr-admin-shell .wr-admin-access-card.wr-sheet,
+.wr-admin-shell .wr-admin-access-summary,
+.wr-admin-shell .wr-admin-access-tabs {
+  margin-block: 0;
+}
+.wr-admin-shell .wr-toolbar,
+.wr-admin-shell .wr-sales-toolbar,
+.wr-admin-shell .wr-audit-toolbar,
+.wr-admin-shell .wr-report-filters {
+  background: var(--surface-000);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+  gap: var(--space-3);
+  align-items: end;
+}
+.wr-admin-shell .wr-report-export {
+  align-items: flex-start;
+}
+@media (min-width: 1100px) {
+  .wr-admin-shell .wr-report-export {
+    margin-top: 0;
+  }
+}
+.wr-admin-shell .wr-giveaway-toolbar {
+  justify-content: flex-start;
+  background: var(--surface-000);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+.wr-admin-shell .wr-giveaway-toolbar > .wr-field {
+  flex: 0 1 260px;
+}
+.wr-admin-shell .wr-customers-cards > .wr-field {
+  max-width: 280px;
+}
+.wr-admin-shell .wr-kpi {
+  padding: var(--space-5);
+  gap: 8px;
+}
+.wr-admin-shell .wr-kpi .wr-kpi-label {
+  font-size: 13px;
+  color: var(--ink-500);
+}
+.wr-admin-shell .wr-kpi .wr-kpi-value {
+  font-size: 28px;
+  line-height: 34px;
+}
+.wr-admin-shell .wr-kpi .wr-kpi-foot {
+  font-size: 12px;
+  color: var(--ink-500);
+}
+.wr-admin-shell .wr-attn a {
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+.wr-admin-shell .wr-table th {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-500);
+  background: var(--surface-050);
+  padding: 11px var(--space-4);
+}
+.wr-admin-shell .wr-table td {
+  padding: 13px var(--space-4);
+  font-size: 14px;
+  line-height: 20px;
+}
+.wr-admin-shell .wr-kv-row {
+  padding: 10px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.wr-admin-shell .wr-kv-row dt {
+  color: var(--ink-500);
+  font-size: 13px;
+}
+.wr-admin-shell .wr-kv-row dd {
+  color: var(--ink-900);
+  font-weight: 500;
+}
+@media (max-width: 900px) {
+  .wr-admin-shell .wr-main {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+    gap: var(--space-5);
+  }
+  .wr-admin-shell .wr-page-title {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .wr-admin-shell .wr-sheet {
+    padding: var(--space-4);
+  }
+  .wr-admin-shell .wr-input,
+  .wr-admin-shell .wr-select {
+    min-height: var(--control-h);
+    font-size: 16px;
+  }
+  .wr-admin-shell .wr-btn,
+  .wr-admin-shell .wr-btn-link {
+    min-height: var(--control-h);
+  }
+  .wr-admin-shell form:not(.wr-toolbar) > .wr-btn[type="submit"],
+  .wr-admin-shell .wr-toolbar > .wr-btn {
+    width: 100%;
+  }
+  .wr-admin-shell .wr-customers-cards > .wr-field,
+  .wr-admin-shell .wr-giveaway-toolbar > .wr-field {
+    max-width: none;
+    flex-basis: auto;
+    width: 100%;
+  }
+}

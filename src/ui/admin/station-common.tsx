@@ -11,6 +11,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import type { z } from "zod";
 import { Button, Notice, KeyValueList } from "@/ui";
 import { useAdminSession } from "./session";
@@ -119,6 +120,7 @@ export function SelectField({
         >
           {children}
         </select>
+        <ChevronDown aria-hidden="true" strokeWidth={1.75} />
       </div>
     </div>
   );
