@@ -123,8 +123,10 @@ function ChecklistOutcomeRow({
 }
 export function LiveChecks({
   projection,
+  stage = "all",
 }: {
   projection: z.infer<typeof checklistProjectionSchema>;
+  stage?: "all" | "reviews" | "phones";
 }) {
   const serverChecks = projection.checks.filter(
     (c) => c.name !== "phone_census",
@@ -132,6 +134,8 @@ export function LiveChecks({
   const phoneChecks = projection.checks.filter(
     (c) => c.name === "phone_census",
   );
+  const showReviews = stage === "all" || stage === "reviews";
+  const showPhones = stage === "all" || stage === "phones";
   return (
     <section aria-label="Finalization checklist">
       <h3>Finalization checklist</h3>
@@ -144,30 +148,34 @@ export function LiveChecks({
         until inspected.
       </p>
       <div className="wr-checklist-outcomes">
-        <div className="wr-wizard-stage-group" id="step-reviews">
-          <p className="wr-wizard-stage-kicker">
-            Stage 1 · Campaign timing &amp; server reviews
-          </p>
-          {serverChecks.map((c) => (
-            <ChecklistOutcomeRow
-              key={c.name}
-              c={c}
-              asOf={projection.view.asOf}
-            />
-          ))}
-        </div>
-        <div className="wr-wizard-stage-group" id="step-phones">
-          <p className="wr-wizard-stage-kicker">
-            Stage 2 · Physical phone census &amp; inspection
-          </p>
-          {phoneChecks.map((c) => (
-            <ChecklistOutcomeRow
-              key={c.name}
-              c={c}
-              asOf={projection.view.asOf}
-            />
-          ))}
-        </div>
+        {showReviews && (
+          <div className="wr-wizard-stage-group" id="step-reviews">
+            <p className="wr-wizard-stage-kicker">
+              Stage 1 · Campaign timing &amp; server reviews
+            </p>
+            {serverChecks.map((c) => (
+              <ChecklistOutcomeRow
+                key={c.name}
+                c={c}
+                asOf={projection.view.asOf}
+              />
+            ))}
+          </div>
+        )}
+        {showPhones && (
+          <div className="wr-wizard-stage-group" id="step-phones">
+            <p className="wr-wizard-stage-kicker">
+              Stage 2 · Physical phone census &amp; inspection
+            </p>
+            {phoneChecks.map((c) => (
+              <ChecklistOutcomeRow
+                key={c.name}
+                c={c}
+                asOf={projection.view.asOf}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

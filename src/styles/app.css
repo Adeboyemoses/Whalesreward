@@ -1505,13 +1505,25 @@ body {
   text-decoration: none;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
-.wr-admin-shell a.wr-wizard-step-link:hover {
+.wr-admin-shell a.wr-wizard-step-link:hover,
+.wr-admin-shell .wr-wizard-step-btn:hover {
   border-color: var(--line-300);
   background: var(--surface-000);
 }
-.wr-admin-shell a.wr-wizard-step-link:focus-visible {
+.wr-admin-shell a.wr-wizard-step-link:focus-visible,
+.wr-admin-shell .wr-wizard-step-btn:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+.wr-admin-shell .wr-wizard-step-btn {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wr-admin-shell .wr-wizard-step-btn[aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--whale-600);
+  background: var(--surface-000);
 }
 .wr-admin-shell .wr-wizard-step[data-state="current"] .wr-wizard-step-link {
   background: var(--whale-050);
@@ -1524,6 +1536,12 @@ body {
 .wr-admin-shell .wr-wizard-step[data-state="blocked"] .wr-wizard-step-link {
   background: var(--flare-100);
   border-color: var(--flare-500);
+}
+.wr-admin-shell .wr-wizard-step[data-state="done"] .wr-wizard-step-btn[aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--success-600);
+}
+.wr-admin-shell .wr-wizard-step[data-state="blocked"] .wr-wizard-step-btn[aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--flare-500);
 }
 .wr-admin-shell .wr-wizard-step-badge {
   grid-column: 1;
@@ -1712,5 +1730,160 @@ body {
   .wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > .wr-pill {
     grid-column: 1;
     justify-self: start;
+  }
+}
+
+/* Finalize Leaderboard 2-space switcher, step nav, details, and audit trail sub-tabs. */
+.wr-admin-shell .wr-workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  background: var(--surface-100);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-lg);
+  align-self: flex-start;
+}
+.wr-admin-shell .wr-workspace-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-700);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.wr-admin-shell .wr-workspace-tab:hover:not(:disabled) {
+  color: var(--ink-900);
+  background: var(--surface-050);
+}
+.wr-admin-shell .wr-workspace-tab[aria-selected="true"] {
+  background: var(--surface-000);
+  color: var(--whale-700);
+  border-color: var(--line-100);
+  box-shadow: var(--shadow-sm);
+}
+.wr-admin-shell .wr-workspace-tab:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.wr-admin-shell .wr-workspace-tab:focus-visible,
+.wr-admin-shell .wr-subtab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.wr-admin-shell .wr-wizard-space,
+.wr-admin-shell .wr-wizard-step-panel,
+.wr-admin-shell .wr-audit-trail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.wr-admin-shell .wr-wizard-step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-000);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-lg);
+}
+.wr-admin-shell .wr-wizard-details {
+  background: var(--surface-000);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-5);
+}
+.wr-admin-shell .wr-wizard-details > summary {
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-audit-trail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.wr-admin-shell .wr-audit-trail-head h2,
+.wr-admin-shell .wr-audit-trail-head h3 {
+  margin: 0;
+}
+.wr-admin-shell .wr-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line-100);
+  padding-bottom: var(--space-2);
+}
+.wr-admin-shell .wr-subtab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+  background: var(--surface-000);
+  color: var(--ink-700);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.wr-admin-shell .wr-subtab:hover {
+  border-color: var(--line-300);
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-subtab[aria-selected="true"] {
+  background: var(--whale-600);
+  border-color: var(--whale-600);
+  color: var(--on-inverse);
+}
+.wr-admin-shell .wr-giveaway-utility {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-100);
+}
+@media (max-width: 900px) {
+  .wr-admin-shell .wr-workspace-tabs {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wr-admin-shell .wr-workspace-tab,
+  .wr-admin-shell .wr-subtab {
+    justify-content: space-between;
+  }
+  .wr-admin-shell .wr-audit-trail {
+    padding: var(--space-4);
+  }
+}
+@media (max-width: 640px) {
+  .wr-admin-shell .wr-wizard-step-nav {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-4);
+  }
+  .wr-admin-shell .wr-wizard-step-nav .wr-btn {
+    width: 100%;
+  }
+  .wr-admin-shell .wr-subtabs {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
