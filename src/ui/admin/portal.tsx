@@ -72,6 +72,7 @@ const portalSections = [
 import type { AdminSession as Session } from "@/client/admin-session";
 import { adminTime, adminAction } from "@/client/admin-display";
 import {
+  ChevronDown,
   Eye,
   EyeOff,
   ShieldCheck,
@@ -1673,51 +1674,81 @@ function Management({ path, session }: { path: string[]; session: Session }) {
                               )}
                           </>
                         )}
-                        <label className="wr-field">
-                          Role
-                          <select
-                            aria-label="Role"
-                            className="wr-input"
-                            value={roleId}
-                            onChange={(e) => setRoleId(e.target.value)}
-                            required
+                        <div className="wr-field">
+                          <label
+                            className="wr-label"
+                            htmlFor="admin-manage-role"
                           >
-                            {!roles.some((r) => r.id === user?.role.id) &&
-                              user && (
-                                <option value={user.role.id}>
-                                  {user.role.name}
-                                </option>
-                              )}
-                            {roles.map((r) => (
-                              <option key={r.id} value={r.id}>
-                                {r.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        {!isNew && (
-                          <label className="wr-field">
-                            Account status
-                            <select
-                              aria-label="Account status"
-                              className="wr-input"
-                              value={String(enabled)}
-                              onChange={(e) =>
-                                setEnabled(e.target.value === "true")
-                              }
-                            >
-                              <option value="true">Active</option>
-                              <option value="false">Disabled</option>
-                            </select>
+                            Role
                           </label>
+                          <div className="wr-select-wrap">
+                            <select
+                              id="admin-manage-role"
+                              aria-label="Role"
+                              className="wr-input wr-select"
+                              value={roleId}
+                              onChange={(e) => setRoleId(e.target.value)}
+                              required
+                            >
+                              {!roles.some((r) => r.id === user?.role.id) &&
+                                user && (
+                                  <option value={user.role.id}>
+                                    {user.role.name}
+                                  </option>
+                                )}
+                              {roles.map((r) => (
+                                <option key={r.id} value={r.id}>
+                                  {r.name}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown
+                              aria-hidden="true"
+                              strokeWidth={1.75}
+                            />
+                          </div>
+                        </div>
+                        {!isNew && (
+                          <div className="wr-field">
+                            <label
+                              className="wr-label"
+                              htmlFor="admin-manage-status"
+                            >
+                              Account status
+                            </label>
+                            <div className="wr-select-wrap">
+                              <select
+                                id="admin-manage-status"
+                                aria-label="Account status"
+                                className="wr-input wr-select"
+                                value={String(enabled)}
+                                onChange={(e) =>
+                                  setEnabled(e.target.value === "true")
+                                }
+                              >
+                                <option value="true">Active</option>
+                                <option value="false">Disabled</option>
+                              </select>
+                              <ChevronDown
+                                aria-hidden="true"
+                                strokeWidth={1.75}
+                              />
+                            </div>
+                          </div>
                         )}
                       </>
                     )}
                     {!immutable && (
                       <>
-                        <label className="wr-field">
-                          Reason
+                        <div className="wr-field">
+                          <label
+                            className="wr-label"
+                            htmlFor="admin-manage-reason"
+                          >
+                            Reason
+                          </label>
                           <textarea
+                            id="admin-manage-reason"
                             aria-label="Reason"
                             className="wr-input"
                             value={reason}
@@ -1730,7 +1761,7 @@ function Management({ path, session }: { path: string[]; session: Session }) {
                             Required. Recorded in the access history with your
                             name and the time.
                           </small>
-                        </label>
+                        </div>
                       </>
                     )}
                     <div className="wr-row">
