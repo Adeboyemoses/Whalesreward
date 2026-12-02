@@ -323,6 +323,7 @@ function WizardStepper({
                 aria-selected={selected}
                 aria-controls={`panel-step-${step.id}`}
                 tabIndex={selected ? 0 : -1}
+                disabled={confirmView && step.id !== "confirm"}
                 className="wr-wizard-step-link wr-wizard-step-btn"
                 onClick={() => onSelectStep(step.id)}
               >
@@ -1803,6 +1804,7 @@ function CertifiedResultsWorkspace({
               <>
                 <ExcludedValues exclusions={snapshot.exclusions} />
                 <CustomerChanges
+                  key={activeSnapshotId}
                   campaignId={campaign.id}
                   collection="snapshots"
                   id={activeSnapshotId}
@@ -1825,8 +1827,13 @@ function CertifiedResultsWorkspace({
           >
             {activeSnapshotId ? (
               <>
-                <SnapshotSources campaignId={campaign.id} id={activeSnapshotId} />
+                <SnapshotSources
+                  key={activeSnapshotId}
+                  campaignId={campaign.id}
+                  id={activeSnapshotId}
+                />
                 <PurchaseChanges
+                  key={activeSnapshotId}
                   campaignId={campaign.id}
                   collection="snapshots"
                   id={activeSnapshotId}
