@@ -106,13 +106,17 @@ export function registerShutdownTask(key: string, task: ShutdownTask): void {
           process.exit(1);
         }, deadlineMs);
         void Promise.allSettled(
-          tasks.map((entry) =>
-            Promise.resolve()
-              .then(() => entry.stop())
-              .finally(() => {
-                pending.delete(entry);
-              }),
-          ),
+          tasks.map((entry) => {
+            let p: Promise<void>;
+            try {
+              p = Promise.resolve(entry.stop());
+            } catch (error) {
+              p = Promise.reject(error);
+            }
+            return p.finally(() => {
+              pending.delete(entry);
+            });
+          }),
         ).then(
           (results) => {
             clearTimeout(deadline);
