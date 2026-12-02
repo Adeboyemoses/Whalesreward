@@ -90,12 +90,13 @@ export function registerShutdownTask(key: string, task: ShutdownTask): void {
         if (!current || current.draining) return;
         current.draining = true;
         const tasks = [...current.tasks.values()];
+        const pending = new Set(tasks);
         const deadlineMs = tasks.reduce(
           (max, entry) => Math.max(max, entry.drainMs),
           30000,
         );
         const deadline = setTimeout(() => {
-          for (const entry of tasks) {
+          for (const entry of pending) {
             try {
               entry.onTimeout?.();
             } catch {
@@ -104,7 +105,15 @@ export function registerShutdownTask(key: string, task: ShutdownTask): void {
           }
           process.exit(1);
         }, deadlineMs);
-        void Promise.allSettled(tasks.map((entry) => entry.stop())).then(
+        void Promise.allSettled(
+          tasks.map((entry) =>
+            Promise.resolve()
+              .then(() => entry.stop())
+              .finally(() => {
+                pending.delete(entry);
+              }),
+          ),
+        ).then(
           (results) => {
             clearTimeout(deadline);
             const failed = results.some((r) => r.status === "rejected");
@@ -143,13 +152,23 @@ export function registerShutdownTask(key: string, task: ShutdownTask): void {
   state.tasks.set(key, task);
   for (const signal of SIGNALS) {
     const existing = process.rawListeners(signal);
-    if (!existing.includes(state.handlers[signal])) {
-      state.draining = false;
-      state.prior[signal] = existing;
-      for (const listener of existing) {
+    const attached = existing.includes(state.handlers[signal]);
+    const others = existing.filter(
+      (listener) => listener !== state.handlers[signal],
+    );
+    if (!attached || others.length > 0) {
+      if (!attached) {
+        state.draining = false;
+        state.prior[signal] = others;
+      } else {
+        state.prior[signal].push(...others);
+      }
+      for (const listener of others) {
         process.removeListener(signal, listener as NodeJS.SignalsListener);
       }
-      process.on(signal, state.handlers[signal]);
+      if (!attached) {
+        process.on(signal, state.handlers[signal]);
+      }
     }
   }
 }
