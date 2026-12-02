@@ -77,10 +77,10 @@ it("starts once, bounds the pool and binds automatic restart work without PDF co
   await vi.advanceTimersByTimeAsync(0);
   expect(fake.pool).toHaveBeenCalledTimes(1);
   expect(fake.pool.mock.calls[0]?.[0]).toMatchObject({
-    max: 2,
+    max: 3,
     connectionTimeoutMillis: 5000,
-    statement_timeout: 5000,
-    query_timeout: 6000,
+    statement_timeout: 10000,
+    query_timeout: 11000,
   });
   expect(fake.next).toHaveBeenCalledWith(
     fake.pool.mock.calls[0]?.[1],
