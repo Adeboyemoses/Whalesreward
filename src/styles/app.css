@@ -1229,4 +1229,9 @@ body {
     background: var(--surface-000);
     border-bottom: 1px solid var(--line-100);
   }
+  .wr-mobile-drawer .wr-sidebar-foot a {
+    min-height: var(--control-h);
+    display: inline-flex;
+    align-items: center;
+  }
 }
