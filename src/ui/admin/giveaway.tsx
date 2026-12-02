@@ -186,8 +186,7 @@ function WizardStepper({
   const stage1Blocked = serverChecks.some((c) => c.outcome === "unresolved");
   const phoneCheck = projection.checks.find((c) => c.name === "phone_census");
   const stage2Done =
-    phoneCheck?.outcome === "resolved" ||
-    phoneCheck?.outcome === "not_applicable";
+    phoneCheck?.outcome === "resolved" && phoneCheck.checked !== null;
   const stage2State: WizardStepState = stage2Done
     ? "done"
     : stage1Done
@@ -232,11 +231,13 @@ function WizardStepper({
       title: hasSavedSnapshot ? "Prepare revision" : "Prepare preview",
       detail: confirmView
         ? "Preview ready"
-        : hasPreview
-          ? "Prepared in session"
-          : canPrepare
-            ? "Enter reason to prepare"
-            : "Unlocks after Steps 1 & 2",
+        : justSaved
+          ? "Snapshot saved"
+          : hasPreview
+            ? "Prepared in session"
+            : canPrepare
+              ? "Enter reason to prepare"
+              : "Unlocks after Steps 1 & 2",
       state: stage3State,
       href: !confirmView ? "#step-prepare" : undefined,
     },
@@ -772,7 +773,11 @@ export function GiveawayPage({
           confirmView={confirmView}
           hasPreview={!!draft.preview}
           hasSavedSnapshot={!!campaign?.latestSnapshotId}
-          justSaved={!!draft.savedId && draft.message.includes("saved.")}
+          justSaved={
+            !!draft.savedId &&
+            draft.savedId === campaign?.latestSnapshotId &&
+            draft.message.startsWith("Snapshot ")
+          }
         />
       )}
       <div className="wr-two-col wr-wizard-workspace">

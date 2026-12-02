@@ -1616,6 +1616,7 @@ body {
   margin-bottom: var(--space-3);
 }
 .wr-admin-shell .wr-checklist-outcomes {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -1663,6 +1664,10 @@ body {
 .wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > .wr-pill {
   grid-column: 2;
   justify-self: end;
+  height: auto;
+  min-height: 28px;
+  padding-block: var(--space-1);
+  max-width: 100%;
 }
 .wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > :not(h4):not(.wr-pill) {
   grid-column: 1 / -1;
@@ -1685,6 +1690,19 @@ body {
   .wr-admin-shell .wr-wizard-steps {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
+  }
+  .wr-admin-shell .wr-wizard-stage-group,
+  .wr-admin-shell .wr-wizard-stage-card {
+    scroll-margin-top: calc(var(--cta-h) + var(--space-4));
+  }
+}
+@container (max-width: 480px) {
+  .wr-admin-shell .wr-checklist-outcomes .wr-checklist-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > .wr-pill {
+    grid-column: 1;
+    justify-self: start;
   }
 }
 @media (max-width: 640px) {
