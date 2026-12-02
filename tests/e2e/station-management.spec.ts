@@ -675,6 +675,8 @@ test("I-09 P-21 client contract fake late confirmation cannot replace a newer se
       .getByRole("button", { name: "Confirm end assignment", exact: true })
       .click();
     await held.started;
+    const menu = page.getByRole("button", { name: "Open menu", exact: true });
+    if (await menu.isVisible()) await menu.click();
     await page
       .getByRole("link", { name: "Station pumps", exact: true })
       .first()

@@ -163,6 +163,8 @@ for (const pending of ["patch"] as const)
           .getByRole("button", { name: "Send verification link", exact: true })
           .click();
       await held;
+      const menu = page.getByRole("button", { name: "Open menu", exact: true });
+      if (await menu.isVisible()) await menu.click();
       await page
         .getByRole("link", { name: "Roles & permissions", exact: true })
         .first()

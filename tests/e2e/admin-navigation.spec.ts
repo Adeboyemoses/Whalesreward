@@ -2,6 +2,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { fixture, signIn } from "../admin-access/admin-access.fixtures";
 
 test.use({ trace: "off", video: "off", screenshot: "off" });
+async function openNavIfCollapsed(page: Page) {
+  const menu = page.getByRole("button", { name: "Open menu", exact: true });
+  if (await menu.isVisible()) await menu.click();
+}
 async function ready(page: Page) {
   const f = await fixture();
   await f.db.query(
@@ -35,6 +39,7 @@ test("I-07 admin section and detail navigation preserve the document and session
     await page.evaluate(() =>
       Object.assign(window, { __adminDocumentSentinel: true }),
     );
+    await openNavIfCollapsed(page);
     await page
       .getByRole("link", { name: "Roles & permissions", exact: true })
       .first()
@@ -147,6 +152,7 @@ test("I-49 admin navigation does not persist its account or grants in browser st
 }) => {
   const f = await ready(page);
   try {
+    await openNavIfCollapsed(page);
     await page
       .getByRole("link", { name: "Roles & permissions", exact: true })
       .first()
@@ -272,6 +278,7 @@ test("I-07 healthy focus refresh keeps a draft but route changes clear credentia
         .getByLabel("Temporary password", { exact: true })
         .inputValue()) === f.password,
     ).toBe(true);
+    await openNavIfCollapsed(page);
     await page
       .getByRole("link", { name: "Roles & permissions", exact: true })
       .first()

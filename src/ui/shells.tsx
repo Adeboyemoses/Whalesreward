@@ -57,6 +57,7 @@ export function AdminShell({
         active={active}
         station={station}
         footer={footer}
+        drawerOnMobile
       />
       <main className="wr-main">{children}</main>
     </div>

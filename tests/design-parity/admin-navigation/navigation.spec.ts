@@ -13,6 +13,8 @@ for (const width of [1440, 390])
       );
       await signIn(page, f.username, f.password);
       await expect(page).toHaveURL(/\/admin$/);
+      const menu = page.getByRole("button", { name: "Open menu", exact: true });
+      if (await menu.isVisible()) await menu.click();
       await page
         .getByRole("link", { name: "Admin users", exact: true })
         .first()
@@ -51,6 +53,11 @@ for (const width of [1440, 390])
         page.getByRole("heading", { name: /^Manage admin user/ }),
       ).toBeVisible();
       await capture("H04-UnverifiedUser");
+      const menuForRoles = page.getByRole("button", {
+        name: "Open menu",
+        exact: true,
+      });
+      if (await menuForRoles.isVisible()) await menuForRoles.click();
       await page
         .getByRole("link", { name: "Roles & permissions", exact: true })
         .first()
