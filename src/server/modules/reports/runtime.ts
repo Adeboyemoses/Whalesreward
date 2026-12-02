@@ -1,11 +1,19 @@
-import pg from "pg";
 import { createMailLoop, type MailLoop } from "../admin-access/mail-loop";
 import { createReportArtifactStorage } from "../../adapters/report-artifacts";
+import {
+  acquireBackgroundPool,
+  registerShutdownTask,
+  releaseBackgroundPool,
+  unregisterShutdownTask,
+} from "../../lib/background-runtime";
 import { logger } from "../../lib/logger";
 import { prepareReportExport } from "./exports";
+
+const LOOP_KEY = "reports";
 const runtime = globalThis as typeof globalThis & {
   __whrReportExports?: MailLoop;
 };
+
 /** Same web-process bounded scheduler as mail; database leases survive restarts. */
 export function startAutomaticReportExports() {
   if (
@@ -16,22 +24,13 @@ export function startAutomaticReportExports() {
     return;
   if (runtime.__whrReportExports) return runtime.__whrReportExports;
   const options = { storage: createReportArtifactStorage() };
-  const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
-    max: 2,
-    connectionTimeoutMillis: 5000,
-    statement_timeout: 5000,
-    query_timeout: 6000,
-    idleTimeoutMillis: 10000,
-    idle_in_transaction_session_timeout: 60000,
-    allowExitOnIdle: true,
-  });
-  pool.on("error", () =>
-    logger.error({ event: "reports.exports_pool_failed" }),
-  );
+  const pool = acquireBackgroundPool(LOOP_KEY, process.env.DATABASE_URL);
   const loop = createMailLoop({
     processNext: () => prepareReportExport(pool, options),
-    close: () => pool.end(),
+    close: async () => {
+      unregisterShutdownTask(LOOP_KEY);
+      await releaseBackgroundPool(LOOP_KEY);
+    },
     batchSize: 2,
     batchBudgetMs: 10000,
     report: (counts) => {
@@ -40,26 +39,9 @@ export function startAutomaticReportExports() {
     },
   });
   runtime.__whrReportExports = loop;
-  // Preserve the existing mail/Next handlers and drain exports before forwarding signals.
-  for (const signal of ["SIGTERM", "SIGINT"] as const) {
-    const listeners = process.rawListeners(signal);
-    for (const listener of listeners)
-      process.removeListener(signal, listener as NodeJS.SignalsListener);
-    let draining = false;
-    process.on(signal, () => {
-      if (draining) return;
-      draining = true;
-      const deadline = setTimeout(() => process.exit(1), 60000);
-      void loop
-        .stop()
-        .then(() => {
-          clearTimeout(deadline);
-          if (!listeners.length) process.exit(signal === "SIGTERM" ? 143 : 130);
-          for (const listener of listeners)
-            Reflect.apply(listener, process, [signal]);
-        })
-        .catch(() => process.exit(1));
-    });
-  }
+  registerShutdownTask(LOOP_KEY, {
+    stop: () => loop.stop(),
+    drainMs: 60000,
+  });
   return loop;
 }

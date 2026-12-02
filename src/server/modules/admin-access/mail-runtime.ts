@@ -1,52 +1,21 @@
 import pg from "pg";
+import {
+  registerShutdownTask,
+  unregisterShutdownTask,
+} from "../../lib/background-runtime";
 import { logger } from "../../lib/logger";
 import { emailConfig } from "../../adapters/email-config";
 import { adminConfig } from "./config";
 import { processMail } from "./mail";
 import { createMailLoop, MAIL_LOOP_POLICY, type MailLoop } from "./mail-loop";
 
+const LOOP_KEY = "mail";
+
 type RuntimeState = { loop: MailLoop; draining: boolean };
 const runtime = globalThis as typeof globalThis & {
   __whrAutomaticAdminMail?: RuntimeState;
   __whrAutomaticAdminMailStartupLogged?: boolean;
 };
-
-/** Next 16.4.5 installs its native cleanup before instrumentation. Gate those
- * handlers so its process.exit cannot race an in-flight mail acknowledgement. */
-function installShutdown(state: RuntimeState) {
-  const original = {
-    SIGTERM: process.rawListeners("SIGTERM"),
-    SIGINT: process.rawListeners("SIGINT"),
-  };
-  for (const signal of ["SIGTERM", "SIGINT"] as const) {
-    for (const listener of original[signal])
-      process.removeListener(signal, listener as NodeJS.SignalsListener);
-    process.on(signal, () => {
-      if (state.draining) return;
-      state.draining = true;
-      const deadline = setTimeout(() => {
-        logger.error({ event: "email.loop_shutdown", errors: 1 });
-        process.exit(1);
-      }, MAIL_LOOP_POLICY.drainMs);
-      void state.loop
-        .stop()
-        .then(() => {
-          clearTimeout(deadline);
-          logger.info({ event: "email.loop_shutdown", errors: 0 });
-          if (original[signal].length === 0)
-            process.exit(signal === "SIGTERM" ? 143 : 130);
-          // Preserve receiver, original signal argument and raw once wrappers.
-          for (const listener of original[signal])
-            Reflect.apply(listener, process, [signal]);
-        })
-        .catch(() => {
-          clearTimeout(deadline);
-          logger.error({ event: "email.loop_shutdown", errors: 1 });
-          process.exit(1);
-        });
-    });
-  }
-}
 
 /** Explicit provider opt-in, no work during build and one loop across module reloads. */
 export function startAutomaticAdminMail() {
@@ -74,7 +43,7 @@ export function startAutomaticAdminMail() {
   const config = adminConfig();
   if (!process.env.DATABASE_URL)
     throw new Error("Mail worker configuration is invalid");
-  // Separate from both request and health pools; outage cannot exhaust their slots.
+  // Separate from both request, health and shared background pools; outage cannot exhaust mail slots.
   const pool = new pg.Pool({
     connectionString: process.env.DATABASE_URL,
     max: 2,
@@ -88,7 +57,10 @@ export function startAutomaticAdminMail() {
   pool.on("error", () => logger.error({ event: "email.loop_pool", errors: 1 }));
   const loop = createMailLoop({
     processNext: () => processMail(pool, config),
-    close: () => pool.end(),
+    close: async () => {
+      unregisterShutdownTask(LOOP_KEY);
+      await pool.end();
+    },
     report: (counts) => {
       if (counts.processed || counts.errors)
         logger.info({ event: "email.loop_batch", ...counts });
@@ -96,7 +68,20 @@ export function startAutomaticAdminMail() {
   });
   const state = { loop, draining: false };
   runtime.__whrAutomaticAdminMail = state;
-  installShutdown(state);
+  registerShutdownTask(LOOP_KEY, {
+    drainMs: MAIL_LOOP_POLICY.drainMs,
+    onTimeout: () => logger.error({ event: "email.loop_shutdown", errors: 1 }),
+    stop: async () => {
+      state.draining = true;
+      try {
+        await state.loop.stop();
+        logger.info({ event: "email.loop_shutdown", errors: 0 });
+      } catch (error) {
+        logger.error({ event: "email.loop_shutdown", errors: 1 });
+        throw error;
+      }
+    },
+  });
   if (!runtime.__whrAutomaticAdminMailStartupLogged) {
     runtime.__whrAutomaticAdminMailStartupLogged = true;
     logger.info({ event: "email.loop_started" });

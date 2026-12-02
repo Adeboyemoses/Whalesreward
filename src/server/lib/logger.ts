@@ -7,6 +7,7 @@ const events = new Set([
   "purchase.received",
   "security.event",
   "database.pool_failed",
+  "background.pool_failed",
   "email.loop_shutdown",
   "email.loop_disabled",
   "email.loop_pool",
