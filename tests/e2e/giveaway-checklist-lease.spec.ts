@@ -36,6 +36,8 @@ for (const authority of ["manager", "person"] as const) {
           exact: true,
         }),
       ).toBeVisible();
+      const menu = page.getByRole("button", { name: "Open menu", exact: true });
+      if (await menu.isVisible()) await menu.click();
       await page
         .getByRole("navigation", { name: "Admin", exact: true })
         .getByRole("link", { name: "Sales", exact: true })
@@ -445,6 +447,8 @@ test("I-09 an authorized response from a previous checklist mount cannot authori
       })
       .click();
     await oldCaptured;
+    const menu = page.getByRole("button", { name: "Open menu", exact: true });
+    if (await menu.isVisible()) await menu.click();
     await page
       .getByRole("navigation", { name: "Admin", exact: true })
       .getByRole("link", { name: "Sales", exact: true })

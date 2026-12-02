@@ -11,20 +11,64 @@ import { SettingsPortal } from "./settings";
 import { ReportsPortal } from "./reports";
 import { OverviewPortal } from "./overview";
 import { LeaderboardsPortal } from "./giveaway";
-const customerSections = [
-  { grant: "customers", label: "Customers", href: "/admin/customers" },
-  { grant: "cards", label: "Loyalty cards", href: "/admin/cards" },
-] as const;
 const portalSections = [
-  { grant: "overview", label: "Overview", href: "/admin" } as const,
-  { grant: "reports", label: "Reports", href: "/admin/reports" } as const,
-  { grant: "audit", label: "Audit history", href: "/admin/audit" } as const,
-  { grant: "sales", label: "Sales", href: "/admin/sales" } as const,
-  { grant: "leaderboards", label: "Leaderboards", href: "/admin/leaderboards" } as const,
-  ...stationSections,
-  ...customerSections,
-  { grant: "settings", label: "Settings", href: "/admin/settings" } as const,
-];
+  { group: "overview", grant: "overview", label: "Overview", href: "/admin" },
+  { group: "operations", grant: "sales", label: "Sales", href: "/admin/sales" },
+  {
+    group: "operations",
+    grant: "customers",
+    label: "Customers",
+    href: "/admin/customers",
+  },
+  {
+    group: "operations",
+    grant: "attendants",
+    label: "Attendants",
+    href: "/admin/attendants",
+  },
+  {
+    group: "station",
+    grant: "pumps",
+    label: "Station pumps",
+    href: "/admin/pumps",
+  },
+  {
+    group: "station",
+    grant: "prices",
+    label: "Product prices",
+    href: "/admin/prices",
+  },
+  {
+    group: "station",
+    grant: "cards",
+    label: "Loyalty cards",
+    href: "/admin/cards",
+  },
+  {
+    group: "insights",
+    grant: "reports",
+    label: "Reports",
+    href: "/admin/reports",
+  },
+  {
+    group: "insights",
+    grant: "leaderboards",
+    label: "Leaderboards",
+    href: "/admin/leaderboards",
+  },
+  {
+    group: "insights",
+    grant: "audit",
+    label: "Audit history",
+    href: "/admin/audit",
+  },
+  {
+    group: "admin",
+    grant: "settings",
+    label: "Settings",
+    href: "/admin/settings",
+  },
+] as const;
 import type { AdminSession as Session } from "@/client/admin-session";
 import { adminTime, adminAction } from "@/client/admin-display";
 import {
@@ -219,12 +263,24 @@ export function AdminPortal({ path: initialPath }: { path: string[] }) {
                   )
                 : grants.includes(item.grant),
             )
-            .map(({ label, href }) => ({ label, href })),
+            .map(({ label, href, group }) => ({ label, href, group })),
           ...(grants.includes("users")
-            ? [{ label: "Admin users", href: "/admin/users" }]
+            ? [
+                {
+                  group: "admin",
+                  label: "Admin users",
+                  href: "/admin/users",
+                },
+              ]
             : []),
           ...(grants.includes("roles")
-            ? [{ label: "Roles & permissions", href: "/admin/roles" }]
+            ? [
+                {
+                  group: "admin",
+                  label: "Roles & permissions",
+                  href: "/admin/roles",
+                },
+              ]
             : []),
         ]}
         footer={

@@ -273,6 +273,8 @@ test("I-45 uncertain campaign confirmation retries the same body through navigat
     await expect(
       page.getByRole("button", { name: "Retry confirmation", exact: true }),
     ).toBeEnabled();
+    const menu = page.getByRole("button", { name: "Open menu", exact: true });
+    if (await menu.isVisible()) await menu.click();
     await page
       .getByRole("link", { name: "Settings", exact: true })
       .first()
