@@ -1238,10 +1238,10 @@ body {
 
 /* Admin Portal comprehensive polish (typography, spacing, alignment, forms, toolbars, tables). */
 .wr-admin-shell .wr-main {
-  padding: var(--space-7) var(--space-8) var(--space-10);
+  padding: var(--space-8) var(--space-8) var(--space-10);
   gap: var(--space-6);
 }
-.wr-admin-shell .wr-main > *:not(.wr-admin-access-tabs) {
+.wr-admin-shell .wr-main > *:not(.wr-admin-access-tabs):not(.wr-btn):not(a.wr-btn) {
   width: 100%;
   max-width: 1200px;
 }
@@ -1299,6 +1299,7 @@ body {
 .wr-admin-shell .wr-settings > .wr-btn,
 .wr-admin-shell .wr-settings > a.wr-btn {
   align-self: flex-start;
+  width: auto;
 }
 .wr-admin-shell .wr-overview-customer {
   align-items: flex-start;
@@ -1320,17 +1321,17 @@ body {
   color: var(--ink-700);
 }
 .wr-admin-shell .wr-input {
-  border-color: #cbd5e1;
+  border-color: var(--line-300);
   padding-inline: 12px;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 140ms ease;
 }
 .wr-admin-shell .wr-input:hover:not(:disabled):not([readonly]) {
-  border-color: var(--line-300);
+  border-color: var(--ink-500);
 }
 .wr-admin-shell .wr-input:focus {
-  outline: none;
-  border-color: var(--whale-600);
-  box-shadow: 0 0 0 3px rgba(15, 76, 129, 0.14);
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 .wr-admin-shell textarea.wr-input {
   height: auto;
@@ -1346,16 +1347,13 @@ body {
 .wr-admin-shell .wr-btn {
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
-.wr-admin-shell .wr-btn-secondary {
-  border-color: #cbd5e1;
-}
 .wr-admin-shell .wr-admin-access-card,
 .wr-admin-shell .wr-admin-access-card.wr-sheet,
 .wr-admin-shell .wr-admin-access-summary,
 .wr-admin-shell .wr-admin-access-tabs {
   margin-block: 0;
 }
-.wr-admin-shell .wr-toolbar,
+.wr-admin-shell .wr-toolbar:not(.wr-report-grouping),
 .wr-admin-shell .wr-sales-toolbar,
 .wr-admin-shell .wr-audit-toolbar,
 .wr-admin-shell .wr-report-filters {
@@ -1366,6 +1364,9 @@ body {
   box-shadow: var(--shadow-sm);
   gap: var(--space-3);
   align-items: end;
+}
+.wr-admin-shell .wr-report-grouping {
+  align-items: center;
 }
 .wr-admin-shell .wr-report-export {
   align-items: flex-start;
