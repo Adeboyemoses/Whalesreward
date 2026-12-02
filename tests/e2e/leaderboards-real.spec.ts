@@ -50,6 +50,7 @@ for (const state of ["before_cutoff", "grace_open"] as const) {
       await expect(page.getByRole("main")).toContainText(
         readiness.campaign.timing.uploadDeadline,
       );
+      await page.getByRole("tab", { name: /Prepare preview/ }).click();
       await expect(
         page.getByRole("button", {
           name: "Review final snapshot",
@@ -298,6 +299,9 @@ test("I-46 a concurrent saved revision invalidates a history cursor and Retry re
       });
     });
     await page.goto("/admin/leaderboards/finalize");
+    await page
+      .getByRole("tab", { name: /Certified winners & audit trail/ })
+      .click();
     const history = page
       .locator("section")
       .filter({
@@ -382,7 +386,6 @@ test("I-46 grouped readiness preserves actual blockers alongside all nine honest
       "Incomplete uploads",
       "Complete-photo deadline",
       "Campaign eligibility",
-      "Phone census and checks",
     ]);
     await expect(
       checks.getByText("Blocked", { exact: true }).first(),
@@ -392,18 +395,31 @@ test("I-46 grouped readiness preserves actual blockers alongside all nine honest
     );
     await expect(main).toContainText(/upload/i);
     await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await expect(main).not.toContainText(
+      /9 checks passed|0 unsent|all phones empty/i,
+    );
+    await page.getByRole("tab", { name: /Phone census & checks/ }).click();
+    await expect(checks.getByRole("heading", { level: 4 })).toHaveText([
+      "Phone census and checks",
+    ]);
     await expect(
-      page.getByRole("button", { name: "Review final snapshot", exact: true }),
-    ).toBeDisabled();
+      checks.getByText("Blocked", { exact: true }).first(),
+    ).toBeVisible();
     await expect(
       page.locator('a[href="/admin/leaderboards/finalize/phones"]').first(),
     ).toBeVisible();
     await expect(
       page.locator('a[href="/admin/leaderboards/finalize/manager"]').first(),
     ).toBeVisible();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await page.getByRole("tab", { name: /Prepare preview/ }).click();
+    await expect(
+      page.getByRole("button", { name: "Review final snapshot", exact: true }),
+    ).toBeDisabled();
     await expect(main).not.toContainText(
       /9 checks passed|0 unsent|all phones empty/i,
     );
+    await page.getByRole("tab", { name: /Timing & server reviews/ }).click();
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 1000 });
       const layout = await page.evaluate(() => ({
@@ -639,6 +655,9 @@ test("I-46 unchanged reconciliation through the UI adds no snapshot and preserve
     ).toHaveCount(9);
     // Reload discards client memory: reopening must use the new latestStoredResultId.
     await page.reload();
+    await page
+      .getByRole("tab", { name: /Certified winners & audit trail/ })
+      .click();
     await expect(latest()).toContainText(unchanged.reconciliationId);
     await expect(latest()).toContainText(revisionCheckId);
     await expect(latest()).toContainText(
@@ -814,6 +833,7 @@ test("I-11 leaderboard-only viewer sees live rows but cannot inspect purchases o
       page.getByRole("link", { name: "View purchases", exact: true }),
     ).toHaveCount(0);
     await page.goto("/admin/leaderboards/finalize");
+    await page.getByRole("tab", { name: /Prepare preview/ }).click();
     await expect(
       page.getByRole("button", { name: "Review final snapshot", exact: true }),
     ).toHaveCount(0);

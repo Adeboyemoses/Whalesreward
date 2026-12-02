@@ -325,6 +325,12 @@ export async function leaderboardRecords(
 }
 
 export async function prepare(page: Page, reason: string, revision = false) {
+  await page.getByRole("tab", { name: "Finalize campaign", exact: true }).click();
+  await page
+    .getByRole("tab", {
+      name: revision ? /Prepare revision/ : /Prepare preview/,
+    })
+    .click();
   await page
     .getByLabel(revision ? "Revision reason" : "Reconciliation reason", {
       exact: true,

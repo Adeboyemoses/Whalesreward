@@ -183,13 +183,17 @@ for (const width of [1440, 390, 360]) {
         "Incomplete uploads",
         "Complete-photo deadline",
         "Campaign eligibility",
-        "Phone census and checks",
       ])
         await expect(page.getByText(name, { exact: true })).toBeVisible();
       await expect(page.getByText(/Resolved as of/).first()).toBeVisible();
       await expect(
         page.getByText("Not applicable", { exact: true }).first(),
       ).toBeVisible();
+      await page.getByRole("tab", { name: /Phone census & checks/ }).click();
+      await expect(
+        page.getByText("Phone census and checks", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText(/Resolved as of/).first()).toBeVisible();
       await expect(page.getByText(/not available yet/i)).toHaveCount(0);
       expect(
         await page.evaluate(
@@ -430,6 +434,7 @@ test("I-09 uncertain manager mutation retains the identical request across navig
     await page
       .getByRole("link", { name: "Back to finalization checks", exact: true })
       .click();
+    await page.getByRole("tab", { name: /Phone census & checks/ }).click();
     await page
       .getByRole("link", { name: "Campaign station manager", exact: true })
       .click();
@@ -727,6 +732,7 @@ test("I-46 historical preparation checks retain their original pass while refres
     const census = await f.census();
     await f.certify(census.phones.items[0]!.id);
     await page.goto("/admin/leaderboards/finalize");
+    await page.getByRole("tab", { name: /Prepare preview/ }).click();
     await page
       .getByLabel("Reconciliation reason", { exact: true })
       .fill(
@@ -854,6 +860,7 @@ for (const phase of ["before_cutoff", "grace_open"] as const) {
           { exact: true },
         ),
       ).toBeVisible();
+      await page.getByRole("tab", { name: /Prepare preview/ }).click();
       await expect(
         page.getByRole("button", {
           name: "Review final snapshot",
@@ -898,7 +905,7 @@ test("I-46 missing campaign values and reconciliation policy stay blocked and un
       name: "Finalization checklist",
       exact: true,
     });
-    await expect(checks.getByRole("heading", { level: 4 })).toHaveCount(9);
+    await expect(checks.getByRole("heading", { level: 4 })).toHaveCount(8);
     await expect(
       checks
         .getByText(
@@ -910,11 +917,7 @@ test("I-46 missing campaign values and reconciliation policy stay blocked and un
     await expect(
       checks.getByText("Not evaluable", { exact: true }).first(),
     ).toBeVisible();
-    for (const name of [
-      "Incomplete uploads",
-      "Complete-photo deadline",
-      "Phone census and checks",
-    ]) {
+    for (const name of ["Incomplete uploads", "Complete-photo deadline"]) {
       const row = checks
         .getByRole("heading", { name, exact: true })
         .locator("..");
@@ -928,6 +931,21 @@ test("I-46 missing campaign values and reconciliation policy stay blocked and un
         ),
       ).toHaveCount(0);
     }
+    await page.getByRole("tab", { name: /Phone census & checks/ }).click();
+    await expect(checks.getByRole("heading", { level: 4 })).toHaveCount(1);
+    const phoneRow = checks
+      .getByRole("heading", { name: "Phone census and checks", exact: true })
+      .locator("..");
+    await expect(phoneRow.getByText("Blocked", { exact: true })).toBeVisible();
+    await expect(
+      phoneRow.getByText("Not evaluable", { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      phoneRow.getByText(
+        /Resolved as of|Passed during preparation|Not applicable/,
+      ),
+    ).toHaveCount(0);
+    await page.getByRole("tab", { name: /Prepare preview/ }).click();
     await expect(
       page.getByRole("button", { name: "Review final snapshot", exact: true }),
     ).toBeDisabled();
