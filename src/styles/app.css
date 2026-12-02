@@ -1321,11 +1321,10 @@ body {
   color: var(--ink-700);
 }
 .wr-admin-shell .wr-input {
-  border-color: var(--line-300);
   padding-inline: 12px;
   transition: border-color 140ms ease;
 }
-.wr-admin-shell .wr-input:hover:not(:disabled):not([readonly]) {
+.wr-admin-shell .wr-input:hover:not(:disabled):not([readonly]):not(.wr-invalid) {
   border-color: var(--ink-500);
 }
 .wr-admin-shell .wr-input:focus {
@@ -1458,7 +1457,7 @@ body {
   .wr-admin-shell .wr-btn-link {
     min-height: var(--control-h);
   }
-  .wr-admin-shell form:not(.wr-toolbar) > .wr-btn[type="submit"],
+  .wr-admin-shell form:not(.wr-toolbar):not(.wr-sales-toolbar):not(.wr-audit-toolbar) > .wr-btn[type="submit"],
   .wr-admin-shell .wr-toolbar > .wr-btn {
     width: 100%;
   }
@@ -1467,5 +1466,233 @@ body {
     max-width: none;
     flex-basis: auto;
     width: 100%;
+  }
+}
+
+/* Finalize leaderboard 4-stage wizard & checklist presentation. */
+.wr-admin-shell .wr-wizard-stepper {
+  background: var(--surface-000);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  box-shadow: var(--shadow-sm);
+}
+.wr-admin-shell .wr-wizard-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.wr-admin-shell .wr-wizard-step {
+  min-width: 0;
+}
+.wr-admin-shell .wr-wizard-step-link {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--space-3);
+  row-gap: 6px;
+  align-items: start;
+  height: 100%;
+  min-height: var(--control-h);
+  padding: var(--space-3);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+  background: var(--surface-050);
+  color: var(--ink-900);
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.wr-admin-shell a.wr-wizard-step-link:hover {
+  border-color: var(--line-300);
+  background: var(--surface-000);
+}
+.wr-admin-shell a.wr-wizard-step-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.wr-admin-shell .wr-wizard-step[data-state="current"] .wr-wizard-step-link {
+  background: var(--whale-050);
+  border-color: var(--whale-600);
+}
+.wr-admin-shell .wr-wizard-step[data-state="done"] .wr-wizard-step-link {
+  background: var(--surface-000);
+  border-color: var(--success-600);
+}
+.wr-admin-shell .wr-wizard-step[data-state="blocked"] .wr-wizard-step-link {
+  background: var(--flare-100);
+  border-color: var(--flare-500);
+}
+.wr-admin-shell .wr-wizard-step-badge {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--surface-200);
+  color: var(--ink-700);
+}
+.wr-admin-shell .wr-wizard-step[data-state="current"] .wr-wizard-step-badge {
+  background: var(--whale-600);
+  color: var(--on-inverse);
+}
+.wr-admin-shell .wr-wizard-step[data-state="done"] .wr-wizard-step-badge {
+  background: var(--success-100);
+  color: var(--success-700);
+}
+.wr-admin-shell .wr-wizard-step[data-state="blocked"] .wr-wizard-step-badge {
+  background: var(--flare-500);
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-wizard-step-body {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wr-admin-shell .wr-wizard-step-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-wizard-step-detail {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-500);
+}
+.wr-admin-shell .wr-wizard-step-status {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+.wr-admin-shell .wr-wizard-step[data-state="current"] .wr-wizard-step-status {
+  color: var(--whale-700);
+}
+.wr-admin-shell .wr-wizard-step[data-state="done"] .wr-wizard-step-status {
+  color: var(--success-700);
+}
+.wr-admin-shell .wr-wizard-step[data-state="blocked"] .wr-wizard-step-status {
+  color: var(--flare-700);
+}
+.wr-admin-shell .wr-wizard-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .wr-admin-shell .wr-wizard-workspace {
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+  }
+}
+.wr-admin-shell .wr-wizard-rail,
+.wr-admin-shell .wr-wizard-archive {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.wr-admin-shell .wr-wizard-archive {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-100);
+}
+.wr-admin-shell .wr-wizard-archive > section > h2 {
+  margin-bottom: var(--space-3);
+}
+.wr-admin-shell .wr-checklist-outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+.wr-admin-shell .wr-wizard-stage-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.wr-admin-shell .wr-wizard-stage-kicker {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+.wr-admin-shell .wr-checklist-outcomes .wr-checklist-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+  background: var(--surface-000);
+  border: 1px solid var(--line-100);
+  border-left: 4px solid var(--line-300);
+  margin-block: 0;
+}
+.wr-admin-shell .wr-checklist-outcomes .wr-checklist-row[data-outcome="resolved"] {
+  border-left-color: var(--success-600);
+}
+.wr-admin-shell .wr-checklist-outcomes .wr-checklist-row[data-outcome="unresolved"] {
+  border-left-color: var(--flare-500);
+}
+.wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > h4 {
+  grid-column: 1;
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > .wr-pill {
+  grid-column: 2;
+  justify-self: end;
+}
+.wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > :not(h4):not(.wr-pill) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.wr-admin-shell .wr-checklist-reason,
+.wr-admin-shell .wr-checklist-link {
+  margin: 0;
+}
+.wr-admin-shell .wr-wizard-phone-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+}
+@media (max-width: 900px) {
+  .wr-admin-shell .wr-wizard-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}
+@media (max-width: 640px) {
+  .wr-admin-shell .wr-checklist-outcomes .wr-checklist-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wr-admin-shell .wr-checklist-outcomes .wr-checklist-row > .wr-pill {
+    grid-column: 1;
+    justify-self: start;
   }
 }
