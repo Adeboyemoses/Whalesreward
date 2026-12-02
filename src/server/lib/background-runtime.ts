@@ -14,9 +14,11 @@ type SharedPoolState = {
   owners: Set<string>;
 };
 
+type RawListeners = ReturnType<typeof process.rawListeners>;
+
 type ShutdownCoordinatorState = {
   tasks: Map<string, ShutdownTask>;
-  prior: Record<ShutdownSignal, ((...args: unknown[]) => void)[]>;
+  prior: Record<ShutdownSignal, RawListeners>;
   handlers: Record<ShutdownSignal, NodeJS.SignalsListener>;
   draining: boolean;
 };
@@ -140,9 +142,7 @@ export function registerShutdownTask(key: string, task: ShutdownTask): void {
 
   state.tasks.set(key, task);
   for (const signal of SIGNALS) {
-    const existing = process.rawListeners(signal) as ((
-      ...args: unknown[]
-    ) => void)[];
+    const existing = process.rawListeners(signal);
     if (!existing.includes(state.handlers[signal])) {
       state.draining = false;
       state.prior[signal] = existing;
