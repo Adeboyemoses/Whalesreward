@@ -140,6 +140,11 @@ export function GiveawayAuditPage({ session }: { session: AdminSession }) {
               ) : undefined
             }
           >
+            <GiveawayReadState
+              busy={snapshotsResult.busy && !activeSnapshotId}
+              error={snapshotsResult.error}
+              reload={snapshotsResult.reload}
+            />
             {snapshotsResult.data && snapshotsResult.data.items.length > 0 && (
               <div className="wr-giveaway-toolbar">
                 <SelectField

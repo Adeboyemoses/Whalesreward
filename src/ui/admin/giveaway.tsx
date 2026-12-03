@@ -1199,6 +1199,7 @@ export function GiveawayPage({
                                 ...draft,
                                 preview: null,
                                 error: "",
+                                message: "",
                                 stopped: false,
                               });
                             }}
@@ -1387,6 +1388,7 @@ export function GiveawayPage({
                                     ...draft,
                                     preview: null,
                                     error: "",
+                                    message: "",
                                     stopped: false,
                                   });
                                   setMode("finalize");
