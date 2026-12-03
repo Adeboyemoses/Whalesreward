@@ -53,7 +53,7 @@ for (const state of ["before_cutoff", "grace_open"] as const) {
       await page.getByRole("tab", { name: /Prepare preview/ }).click();
       await expect(
         page.getByRole("button", {
-          name: "Review final snapshot",
+          name: "Prepare snapshot preview",
           exact: true,
         }),
       ).toBeDisabled();
@@ -124,7 +124,10 @@ test("I-45 unset campaign is not configured, never a sample ranking, and direct 
     await page.goto("/admin/leaderboards/finalize");
     await expect(page.getByRole("main")).toContainText(/not configured/i);
     await expect(
-      page.getByRole("button", { name: "Review final snapshot", exact: true }),
+      page.getByRole("button", {
+        name: "Prepare snapshot preview",
+        exact: true,
+      }),
     ).toHaveCount(0);
     await page.goto("/admin/leaderboards/finalize/confirm");
     await expect(page.getByRole("main")).toContainText(
@@ -132,7 +135,7 @@ test("I-45 unset campaign is not configured, never a sample ranking, and direct 
     );
     await expect(
       page.getByRole("button", {
-        name: "Confirm and save snapshot",
+        name: "Publish data",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -414,7 +417,10 @@ test("I-46 grouped readiness preserves actual blockers alongside all nine honest
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.getByRole("tab", { name: /Prepare preview/ }).click();
     await expect(
-      page.getByRole("button", { name: "Review final snapshot", exact: true }),
+      page.getByRole("button", {
+        name: "Prepare snapshot preview",
+        exact: true,
+      }),
     ).toBeDisabled();
     await expect(main).not.toContainText(
       /9 checks passed|0 unsent|all phones empty/i,
@@ -528,6 +534,21 @@ test("I-46 reviewed preview saves once and immutable history survives identity a
       previousSnapshotId: initial.id,
     });
     await expect(page.getByRole("main")).toContainText("Snapshot 2 saved");
+    await expect(
+      page.getByRole("heading", { name: /^Rankings snapshot/ }),
+    ).toBeVisible();
+    const snapshotSummaryCard = page
+      .locator("section")
+      .filter({
+        has: page.getByRole("heading", {
+          name: /^Rankings snapshot/,
+        }),
+      })
+      .first();
+    await expect(snapshotSummaryCard).not.toContainText("Reason:");
+    await expect(
+      page.getByRole("heading", { name: /^Certified winners/ }),
+    ).toBeVisible();
     await capture(page, "E03");
     expect(await f.observe(`giveaway/${c.id}/snapshots/${initial.id}`)).toEqual(
       stored,
@@ -540,6 +561,27 @@ test("I-46 reviewed preview saves once and immutable history survives identity a
       .selectOption(initial.id);
     await expect(page.getByRole("main")).toContainText("Amina Bello");
     await expect(page.getByRole("main")).toContainText("₦13,700.01");
+    await expect(
+      page.getByRole("link", {
+        name: "Open immutable audit trail",
+        exact: true,
+      }),
+    ).toHaveAttribute(
+      "href",
+      `/admin/leaderboards/finalize/audit?snapshotId=${initial.id}`,
+    );
+    await page
+      .getByRole("link", {
+        name: "Open immutable audit trail",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/admin/leaderboards/finalize/audit\\?snapshotId=${initial.id}`),
+    );
+    await expect(page.getByRole("main")).toContainText(
+      "Fictional initial browser result",
+    );
     expect(
       (
         await f.pool.query(
@@ -632,6 +674,7 @@ test("I-46 unchanged reconciliation through the UI adds no snapshot and preserve
       state: "unchanged",
       currentSnapshotId: initial.id,
     });
+    await expect(page).toHaveURL(/\/admin\/leaderboards\/finalize\/audit/);
     await expect(page.getByRole("main")).toContainText(
       /saved result is unchanged.*no new snapshot/i,
     );
@@ -655,9 +698,6 @@ test("I-46 unchanged reconciliation through the UI adds no snapshot and preserve
     ).toHaveCount(9);
     // Reload discards client memory: reopening must use the new latestStoredResultId.
     await page.reload();
-    await page
-      .getByRole("tab", { name: /Certified winners & audit trail/ })
-      .click();
     await expect(latest()).toContainText(unchanged.reconciliationId);
     await expect(latest()).toContainText(revisionCheckId);
     await expect(latest()).toContainText(
@@ -710,8 +750,9 @@ test("I-46 lost confirmation response stays uncertain across navigation and retr
       },
       { times: 1 },
     );
+    await page.getByRole("button", { name: "Accept data", exact: true }).click();
     await page
-      .getByRole("button", { name: "Confirm and save snapshot", exact: true })
+      .getByRole("button", { name: "Publish data", exact: true })
       .click();
     await expect(page.getByRole("main")).toContainText(/uncertain/i);
     await expect(page.getByRole("main")).not.toContainText("Snapshot 1 saved");
@@ -770,8 +811,9 @@ test("I-09 I-11 source changes refuse stale confirmation and revoked authority c
     await page.goto("/admin/leaderboards/finalize");
     const preview = await prepare(page, "Fictional stale browser result");
     await f.renameCustomer(seedId(26), "Fictional later display");
+    await page.getByRole("button", { name: "Accept data", exact: true }).click();
     await page
-      .getByRole("button", { name: "Confirm and save snapshot", exact: true })
+      .getByRole("button", { name: "Publish data", exact: true })
       .click();
     await expect(page.getByRole("main")).toContainText(
       /out of date|changed|can no longer|stale/i,
@@ -789,16 +831,20 @@ test("I-09 I-11 source changes refuse stale confirmation and revoked authority c
     await page.reload();
     const next = await prepare(page, "Fictional authority changed result");
     expect(next.id).not.toBe(preview.id);
+    await page.getByRole("button", { name: "Accept data", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Publish data", exact: true }),
+    ).toBeEnabled();
     await f.pool.query(
       "UPDATE auth_user SET enabled=false,auth_version=auth_version+1 WHERE id=$1",
       [f.userId],
     );
     await page
-      .getByRole("button", { name: "Confirm and save snapshot", exact: true })
+      .getByRole("button", { name: "Publish data", exact: true })
       .click();
     await expect(
       page.getByRole("button", {
-        name: "Confirm and save snapshot",
+        name: "Publish data",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -835,7 +881,7 @@ test("I-11 leaderboard-only viewer sees live rows but cannot inspect purchases o
     await page.goto("/admin/leaderboards/finalize");
     await page.getByRole("tab", { name: /Prepare preview/ }).click();
     await expect(
-      page.getByRole("button", { name: "Review final snapshot", exact: true }),
+      page.getByRole("button", { name: "Prepare snapshot preview", exact: true }),
     ).toHaveCount(0);
     const refusal = await page.request.post(
       `/api/admin/giveaway/${c.id}/previews`,

@@ -1828,12 +1828,19 @@ body {
 }
 .wr-admin-shell .wr-subtabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--space-2);
   border-bottom: 1px solid var(--line-100);
   padding-bottom: var(--space-2);
+  overflow-x: auto;
+  max-width: 100%;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: thin;
 }
 .wr-admin-shell .wr-subtab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
   display: inline-flex;
   align-items: center;
   min-height: var(--control-h);
@@ -1858,9 +1865,335 @@ body {
   border-color: var(--whale-600);
   color: var(--on-inverse);
 }
+.wr-admin-shell .wr-subtab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--space-2) 0;
+  border-block-end: 3px solid var(--flare-400);
+  border-radius: var(--radius-pill);
+}
 .wr-admin-shell .wr-giveaway-utility {
   padding-top: var(--space-4);
   border-top: 1px solid var(--line-100);
+}
+/* Snapshot KPI grid (Rankings snapshot card & preview summary) */
+.wr-admin-shell .wr-snapshot-kpis {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+.wr-admin-shell .wr-kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.wr-admin-shell .wr-kpi-tile--primary {
+  background: var(--whale-050);
+  border-color: var(--whale-100);
+}
+.wr-admin-shell .wr-kpi-tile dt {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+.wr-admin-shell .wr-kpi-tile dd {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+.wr-admin-shell .wr-kpi-tile--primary dd {
+  color: var(--whale-700);
+}
+/* Winners table & filter toolbar */
+.wr-admin-shell .wr-winners-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line-100);
+}
+.wr-admin-shell .wr-winners-toolbar > .wr-help {
+  margin: 0;
+  flex: 1 1 240px;
+}
+.wr-admin-shell .wr-winners-toolbar > .wr-field {
+  min-width: 220px;
+  max-width: 300px;
+  margin: 0;
+}
+.wr-admin-shell .wr-winners-table .wr-table-wrap {
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+  background: var(--surface-000);
+}
+.wr-admin-shell .wr-winners-table .wr-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-050);
+}
+.wr-admin-shell .wr-winners-table .wr-table tbody tr:hover {
+  background: var(--whale-050);
+}
+.wr-admin-shell .wr-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-100);
+  color: var(--ink-700);
+}
+.wr-admin-shell .wr-rank-badge[data-rank="1"] {
+  background: var(--flare-100);
+  color: var(--flare-700);
+}
+.wr-admin-shell .wr-rank-badge[data-rank="2"] {
+  background: var(--whale-100);
+  color: var(--whale-700);
+}
+.wr-admin-shell .wr-rank-badge[data-rank="3"] {
+  background: var(--success-100);
+  color: var(--success-700);
+}
+/* Snapshot history cards */
+.wr-admin-shell .wr-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.wr-admin-shell .wr-history-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-left: 4px solid var(--line-300);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.wr-admin-shell .wr-history-card[data-selected="true"] {
+  background: var(--surface-000);
+  border-color: var(--whale-100);
+  border-left-color: var(--whale-600);
+  box-shadow: var(--shadow-sm);
+}
+.wr-admin-shell .wr-history-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wr-admin-shell .wr-history-meta,
+.wr-admin-shell .wr-history-reason {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-700);
+}
+/* Immutable audit trail callout & dedicated page layout */
+.wr-admin-shell .wr-audit-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.wr-admin-shell .wr-audit-callout-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.wr-admin-shell .wr-audit-callout-body h3,
+.wr-admin-shell .wr-audit-callout-body p {
+  margin: 0;
+}
+.wr-admin-shell .wr-audit-callout-body h3 {
+  margin-bottom: var(--space-1);
+}
+.wr-admin-shell .wr-audit-callout-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--whale-050);
+  color: var(--whale-700);
+}
+/* Step 4 confirmation process review & two-stage lock */
+.wr-admin-shell .wr-process-summary {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.wr-admin-shell .wr-process-summary li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.wr-admin-shell .wr-process-step-name {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-confirm-gate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+}
+.wr-admin-shell .wr-confirm-gate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wr-admin-shell .wr-confirm-gate-head > .wr-help {
+  margin: 0;
+}
+/* Dedicated Immutable Audit Trail page blocks */
+.wr-admin-shell .wr-audit-reason-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 var(--space-4);
+  padding: var(--space-4);
+  background: var(--whale-050);
+  border: 1px solid var(--whale-100);
+  border-radius: var(--radius-md);
+}
+.wr-admin-shell .wr-audit-reason-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--whale-700);
+}
+.wr-admin-shell .wr-audit-reason-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-audit-overview-grid,
+.wr-admin-shell .wr-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.wr-admin-shell .wr-audit-overview-pane,
+.wr-admin-shell .wr-diff-pane {
+  padding: var(--space-4);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.wr-admin-shell .wr-audit-overview-pane h3,
+.wr-admin-shell .wr-diff-pane h3 {
+  margin-top: 0;
+  margin-bottom: var(--space-3);
+}
+.wr-admin-shell .wr-audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.wr-admin-shell .wr-audit-metric-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-050);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+}
+.wr-admin-shell .wr-audit-metric-label {
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.wr-admin-shell .wr-audit-metric-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--whale-700);
+}
+.wr-admin-shell .wr-source-item,
+.wr-admin-shell .wr-diff-card {
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-000);
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.wr-admin-shell .wr-source-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.wr-admin-shell .wr-source-body,
+.wr-admin-shell .wr-diff-events {
+  padding-top: var(--space-3);
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--line-100);
+}
+.wr-admin-shell .wr-diff-card-head {
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line-100);
+  font-weight: 600;
 }
 @media (max-width: 900px) {
   .wr-admin-shell .wr-workspace-tabs {
@@ -1868,12 +2201,16 @@ body {
     flex-direction: column;
     align-items: stretch;
   }
-  .wr-admin-shell .wr-workspace-tab,
-  .wr-admin-shell .wr-subtab {
+  .wr-admin-shell .wr-workspace-tab {
     justify-content: space-between;
   }
   .wr-admin-shell .wr-audit-trail {
     padding: var(--space-4);
+  }
+  .wr-admin-shell .wr-process-summary,
+  .wr-admin-shell .wr-audit-overview-grid,
+  .wr-admin-shell .wr-diff-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {
@@ -1882,11 +2219,15 @@ body {
     align-items: stretch;
     padding: var(--space-4);
   }
-  .wr-admin-shell .wr-wizard-step-nav .wr-btn {
+  .wr-admin-shell .wr-wizard-step-nav .wr-btn,
+  .wr-admin-shell .wr-audit-callout .wr-btn {
     width: 100%;
   }
-  .wr-admin-shell .wr-subtabs {
-    flex-direction: column;
-    align-items: stretch;
+  .wr-admin-shell .wr-winners-toolbar > .wr-field {
+    max-width: none;
+    width: 100%;
+  }
+  .wr-admin-shell .wr-snapshot-kpis {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

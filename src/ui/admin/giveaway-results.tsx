@@ -10,7 +10,7 @@ import { categories, type Category } from "@/client/customer-admin-types";
 import { reportMoney } from "@/client/admin-reports-api";
 import { adminTime, adminAction } from "@/client/admin-display";
 import { formatAggregateQuantity } from "@/shared/aggregate-display";
-import { KeyValueList, Notice } from "@/ui";
+import { KeyValueList, Notice, StatusPill } from "@/ui";
 import { Sheet } from "./station-common";
 import {
   GiveawayReadState,
@@ -26,11 +26,13 @@ export function FrozenRanking({
   collection,
   id,
   category,
+  featured = false,
 }: {
   campaignId: string;
   collection: "previews" | "snapshots";
   id: string;
   category?: Category;
+  featured?: boolean;
 }) {
   const api = useGiveawayApi(),
     pages = usePageCursor();
@@ -43,7 +45,7 @@ export function FrozenRanking({
     load,
   );
   return (
-    <section>
+    <section className={featured ? "wr-winners-ranking" : undefined}>
       <GiveawayReadState {...result} />
       {result.data && (
         <>
@@ -54,6 +56,7 @@ export function FrozenRanking({
                 : "Final snapshot ranking"
             }
             rows={result.data.items}
+            featured={featured}
           />
           {!result.data.items.length && (
             <Notice>No qualifying purchases in this category.</Notice>
@@ -82,14 +85,20 @@ export function ExcludedValues({
         overlap and must not be added.
       </p>
       {!exclusions.length ? (
-        <p>No excluded records reported.</p>
+        <p className="wr-help">No excluded records reported.</p>
       ) : (
-        <KeyValueList
-          items={exclusions.map((e) => ({
-            label: adminAction(e.reason),
-            value: `${e.records} records · ${reportMoney(e.spend)}`,
-          }))}
-        />
+        <div className="wr-audit-list">
+          {exclusions.map((e) => (
+            <div className="wr-audit-metric-row" key={e.reason}>
+              <span className="wr-audit-metric-label">
+                {adminAction(e.reason)}
+              </span>
+              <span className="wr-audit-metric-value">
+                {e.records} records · {reportMoney(e.spend)}
+              </span>
+            </div>
+          ))}
+        </div>
       )}
     </Sheet>
   );
@@ -235,16 +244,24 @@ export function SnapshotSources({
       <GiveawayReadState {...result} />
       {result.data && (
         <>
-          {result.data.items.map((s) => (
-            <details key={s.purchaseId}>
-              <summary>
-                <span className="wr-mono">{s.purchaseId}</span> ·{" "}
-                {s.included ? "Included" : "Excluded"}
-              </summary>
-              <SourceFacts source={s} />
-            </details>
-          ))}
-          {!result.data.items.length && <p>No source records.</p>}
+          <div className="wr-audit-list">
+            {result.data.items.map((s) => (
+              <details className="wr-source-item" key={s.purchaseId}>
+                <summary className="wr-source-summary">
+                  <span className="wr-mono">{s.purchaseId}</span>
+                  <StatusPill small tone={s.included ? "synced" : "held"}>
+                    {s.included ? "Included" : "Excluded"}
+                  </StatusPill>
+                </summary>
+                <div className="wr-source-body">
+                  <SourceFacts source={s} />
+                </div>
+              </details>
+            ))}
+          </div>
+          {!result.data.items.length && (
+            <p className="wr-help">No source records.</p>
+          )}
           <Pager
             previous={pages.previous}
             next={!!result.data.nextCursor}
@@ -278,41 +295,47 @@ export function CustomerChanges({
       <GiveawayReadState {...result} />
       {result.data && (
         <>
-          {result.data.items.map((c) => (
-            <section className="wr-giveaway-change" key={c.customerId}>
-              <p className="wr-mono">{c.customerId}</p>
-              <div className="wr-two-col">
-                {(["before", "after"] as const).map((side) => (
-                  <div key={side}>
-                    <h3>
-                      {side === "before"
-                        ? "Previous snapshot"
-                        : "Reviewed result"}
-                    </h3>
-                    {c[side] ? (
-                      <>
-                        <p>
-                          {c[side].name} ·{" "}
-                          <span className="wr-mono">
-                            {c[side].customerCode}
-                          </span>
-                        </p>
-                        <p>
-                          Rank {c[side].rank}
-                          {c[side].sharedRank ? " · Shared rank" : ""} ·{" "}
-                          {categories[c[side].category]}
-                        </p>
-                        <TotalFacts totals={c[side].totals} customers="1" />
-                      </>
-                    ) : (
-                      <p>Not present</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-          {!result.data.items.length && <p>No customer ranking changes.</p>}
+          <div className="wr-audit-list">
+            {result.data.items.map((c) => (
+              <article className="wr-diff-card" key={c.customerId}>
+                <header className="wr-diff-card-head">
+                  <span className="wr-mono">{c.customerId}</span>
+                </header>
+                <div className="wr-diff-grid">
+                  {(["before", "after"] as const).map((side) => (
+                    <div className="wr-diff-pane" key={side}>
+                      <h3>
+                        {side === "before"
+                          ? "Previous snapshot"
+                          : "Reviewed result"}
+                      </h3>
+                      {c[side] ? (
+                        <>
+                          <p>
+                            <b>{c[side].name}</b> ·{" "}
+                            <span className="wr-mono">
+                              {c[side].customerCode}
+                            </span>
+                          </p>
+                          <p className="wr-sub">
+                            Rank {c[side].rank}
+                            {c[side].sharedRank ? " · Shared rank" : ""} ·{" "}
+                            {categories[c[side].category]}
+                          </p>
+                          <TotalFacts totals={c[side].totals} customers="1" />
+                        </>
+                      ) : (
+                        <p className="wr-help">Not present</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+          {!result.data.items.length && (
+            <p className="wr-help">No customer ranking changes.</p>
+          )}
           <Pager
             previous={pages.previous}
             next={!!result.data.nextCursor}
@@ -348,32 +371,55 @@ export function PurchaseChanges({
       <GiveawayReadState {...result} />
       {result.data && (
         <>
-          {result.data.items.map((c) => (
-            <details className="wr-giveaway-change" key={c.purchaseId}>
-              <summary className="wr-mono">{c.purchaseId}</summary>
-              <div className="wr-two-col">
-                <div>
-                  <h3>Previous snapshot</h3>
-                  <SourceFacts source={c.before} />
+          <div className="wr-audit-list">
+            {result.data.items.map((c) => (
+              <details
+                className="wr-source-item wr-diff-card"
+                key={c.purchaseId}
+              >
+                <summary className="wr-source-summary">
+                  <span className="wr-mono">{c.purchaseId}</span>
+                  <span className="wr-sub">
+                    {c.decisionEventIds.length} decision event
+                    {c.decisionEventIds.length === 1 ? "" : "s"}
+                  </span>
+                </summary>
+                <div className="wr-source-body">
+                  <div className="wr-diff-grid">
+                    <div className="wr-diff-pane">
+                      <h3>Previous snapshot</h3>
+                      <SourceFacts source={c.before} />
+                    </div>
+                    <div className="wr-diff-pane">
+                      <h3>Reviewed result</h3>
+                      <SourceFacts source={c.after} />
+                    </div>
+                  </div>
+                  <div className="wr-diff-events">
+                    <p>
+                      <b>Recorded decision events</b>
+                    </p>
+                    {c.decisionEventIds.length ? (
+                      c.decisionEventIds.map((e) => (
+                        <p className="wr-mono" key={e}>
+                          {audit ? (
+                            <Link href={`/admin/audit/${e}`}>{e}</Link>
+                          ) : (
+                            e
+                          )}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="wr-help">No decision events reported.</p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <h3>Reviewed result</h3>
-                  <SourceFacts source={c.after} />
-                </div>
-              </div>
-              <p>Recorded decision events:</p>
-              {c.decisionEventIds.length ? (
-                c.decisionEventIds.map((e) => (
-                  <p className="wr-mono" key={e}>
-                    {audit ? <Link href={`/admin/audit/${e}`}>{e}</Link> : e}
-                  </p>
-                ))
-              ) : (
-                <p>No decision events reported.</p>
-              )}
-            </details>
-          ))}
-          {!result.data.items.length && <p>No purchase source changes.</p>}
+              </details>
+            ))}
+          </div>
+          {!result.data.items.length && (
+            <p className="wr-help">No purchase source changes.</p>
+          )}
           <Pager
             previous={pages.previous}
             next={!!result.data.nextCursor}

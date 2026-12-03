@@ -739,7 +739,13 @@ test("I-46 historical preparation checks retain their original pass while refres
         "Fictional historical checklist remains distinct from current records",
       );
     await page
-      .getByRole("button", { name: "Review final snapshot", exact: true })
+      .getByRole("button", { name: "Prepare snapshot preview", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: /^Provisional live ranking/ }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Accept ranking", exact: true })
       .click();
     // Frozen checks can load before the confirmation route's current reads.
     // Its enabled confirmation requires the live projection and exact preview
@@ -772,10 +778,16 @@ test("I-46 historical preparation checks retain their original pass while refres
       await page.setViewportSize({ width, height: 1000 });
       await expect(
         page.getByRole("button", {
-          name: "Confirm and save snapshot",
+          name: "Accept data",
           exact: true,
         }),
       ).toBeEnabled();
+      await expect(
+        page.getByRole("button", {
+          name: "Publish data",
+          exact: true,
+        }),
+      ).toBeDisabled();
       await expect(
         page.getByText("Loading finalization evidence…", { exact: true }),
       ).toHaveCount(0);
@@ -801,7 +813,13 @@ test("I-46 historical preparation checks retain their original pass while refres
     expect(await historical.innerText()).toBe(prior);
     await expect(
       page.getByRole("button", {
-        name: "Confirm and save snapshot",
+        name: "Accept data",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("button", {
+        name: "Publish data",
         exact: true,
       }),
     ).toBeDisabled();
@@ -863,7 +881,7 @@ for (const phase of ["before_cutoff", "grace_open"] as const) {
       await page.getByRole("tab", { name: /Prepare preview/ }).click();
       await expect(
         page.getByRole("button", {
-          name: "Review final snapshot",
+          name: "Prepare snapshot preview",
           exact: true,
         }),
       ).toBeDisabled();
@@ -947,7 +965,10 @@ test("I-46 missing campaign values and reconciliation policy stay blocked and un
     ).toHaveCount(0);
     await page.getByRole("tab", { name: /Prepare preview/ }).click();
     await expect(
-      page.getByRole("button", { name: "Review final snapshot", exact: true }),
+      page.getByRole("button", {
+        name: "Prepare snapshot preview",
+        exact: true,
+      }),
     ).toBeDisabled();
   } finally {
     await f.close();
