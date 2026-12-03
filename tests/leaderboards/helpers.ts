@@ -343,41 +343,40 @@ export async function prepare(page: Page, reason: string, revision = false) {
   );
   await page
     .getByRole("button", {
-      name: revision ? "Prepare audited revision" : "Review final snapshot",
+      name: revision ? "Prepare detailed revision" : "Prepare snapshot preview",
       exact: true,
     })
     .click();
   const response = await pending;
   expect([200, 201], await response.text()).toContain(response.status());
   const result = (await response.json()).data;
-  // A successful POST precedes navigation and E04's fresh readiness/preview reads.
-  // Mutate sources or authority only after the reviewed preview is actionable.
-  // Unchanged reconciliation is a receipt on E03, with no confirmation action.
-  if (result.state !== "unchanged")
+  if (result.state !== "unchanged") {
     await expect(
-      page.getByRole("button", {
-        name: revision
-          ? "Confirm and save revision"
-          : "Confirm and save snapshot",
-        exact: true,
-      }),
+      page.getByRole("heading", { name: /^Provisional live ranking/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Accept ranking", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/leaderboards\/finalize\/confirm/);
+    await expect(
+      page.getByRole("button", { name: "Accept data", exact: true }),
     ).toBeEnabled();
+    await expect(
+      page.getByRole("button", { name: "Publish data", exact: true }),
+    ).toBeDisabled();
+  }
   return result as Preview;
 }
 export async function confirm(page: Page, revision = false) {
+  await page.getByRole("button", { name: "Accept data", exact: true }).click();
+  const publish = page.getByRole("button", { name: "Publish data", exact: true });
+  await expect(publish).toBeEnabled();
   const pending = page.waitForResponse(
     (r) =>
-      /\/giveaway\/[^/]+\/snapshots(?:\/[^/]+\/revisions)?$/.test(r.url()) &&
-      r.request().method() === "POST",
+      (revision
+        ? /\/giveaway\/[^/]+\/snapshots\/[^/]+\/revisions$/
+        : /\/giveaway\/[^/]+\/snapshots$/
+      ).test(r.url()) && r.request().method() === "POST",
   );
-  await page
-    .getByRole("button", {
-      name: revision
-        ? "Confirm and save revision"
-        : "Confirm and save snapshot",
-      exact: true,
-    })
-    .click();
+  await publish.click();
   const response = await pending;
   expect([200, 201], await response.text()).toContain(response.status());
   return (await response.json()).data as Snapshot;

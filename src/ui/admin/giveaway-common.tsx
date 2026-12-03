@@ -1,7 +1,13 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { AdminGiveawayApi, giveawayMessage } from "@/client/admin-giveaway-api";
 import type { Campaign, RankingRow } from "@/client/admin-giveaway-schemas";
 import type { Totals } from "@/shared/contracts/reports";
@@ -113,6 +119,7 @@ export function RankingTable({
   sales = false,
   category,
   basis = "campaign_qualifying",
+  featured = false,
 }: {
   rows: RankingRow[];
   caption: string;
@@ -120,9 +127,10 @@ export function RankingTable({
   sales?: boolean;
   category?: Category;
   basis?: string;
+  featured?: boolean;
 }) {
   return (
-    <>
+    <div className={featured ? "wr-winners-table" : undefined}>
       <DataTable
         caption={caption}
         summary={summary}
@@ -146,7 +154,16 @@ export function RankingTable({
           cells: {
             rank: (
               <>
-                <b className="wr-leaderboard-rank">{r.rank}</b>
+                <b
+                  className={
+                    featured
+                      ? "wr-leaderboard-rank wr-rank-badge"
+                      : "wr-leaderboard-rank"
+                  }
+                  data-rank={featured ? r.rank : undefined}
+                >
+                  {r.rank}
+                </b>
                 {r.sharedRank && <span className="wr-sub">Shared rank</span>}
               </>
             ),
@@ -183,8 +200,65 @@ export function RankingTable({
         Equal spend shares a rank. Transaction counts and quantities do not
         break ties. Prize allocation stays with the client.
       </p>
-    </>
+    </div>
   );
+}
+export function SnapshotKpis({
+  totals,
+  customers,
+}: {
+  totals: Totals;
+  customers: string;
+}) {
+  return (
+    <dl className="wr-snapshot-kpis">
+      <div className="wr-kpi-tile wr-kpi-tile--primary">
+        <dt>Qualifying spend</dt>
+        <dd className="amount-md">{reportMoney(totals.spend)}</dd>
+      </div>
+      <div className="wr-kpi-tile">
+        <dt>Customers</dt>
+        <dd>{customers}</dd>
+      </div>
+      <div className="wr-kpi-tile">
+        <dt>Included purchases</dt>
+        <dd>{totals.purchases}</dd>
+      </div>
+      <div className="wr-kpi-tile">
+        <dt>Liquid quantity</dt>
+        <dd>{formatAggregateQuantity(totals.litres, "litre")}</dd>
+      </div>
+      <div className="wr-kpi-tile">
+        <dt>Cooking gas quantity</dt>
+        <dd>{formatAggregateQuantity(totals.kilograms, "kilogram")}</dd>
+      </div>
+    </dl>
+  );
+}
+export function handleTabListKeyDown(e: KeyboardEvent<HTMLElement>) {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  const tabs = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>(
+      '[role="tab"]:not(:disabled)',
+    ),
+  );
+  if (!tabs.length) return;
+  const index = tabs.indexOf(e.target as HTMLButtonElement);
+  if (index < 0) return;
+  e.preventDefault();
+  const nextIndex =
+    e.key === "Home"
+      ? 0
+      : e.key === "End"
+        ? tabs.length - 1
+        : e.key === "ArrowRight"
+          ? (index + 1) % tabs.length
+          : (index - 1 + tabs.length) % tabs.length;
+  const next = tabs[nextIndex];
+  if (next) {
+    next.focus();
+    next.click();
+  }
 }
 export function TotalFacts({
   totals,
