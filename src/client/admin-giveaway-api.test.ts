@@ -296,3 +296,29 @@ it("P-29 explains stale preview requires refreshed readiness and a new preview",
     "The records changed. Refresh readiness and prepare a new preview.",
   );
 });
+
+it("P-31 lists station campaigns (active and archived) and maps campaign_archived", async () => {
+  const archived = {
+    ...campaign,
+    id: other,
+    name: "Q4 2026 Giveaway",
+    archivedAt: at,
+  };
+  const request = vi.fn().mockResolvedValue({
+    campaigns: [campaign, archived],
+  });
+  const api = new AdminGiveawayApi(request as typeof adminRequest);
+  const result = await api.campaigns();
+  expect(request).toHaveBeenCalledWith(
+    "giveaway/campaigns",
+    undefined,
+    "GET",
+    undefined,
+  );
+  expect(result.campaigns).toHaveLength(2);
+  expect(result.campaigns[0]?.archivedAt).toBeNull();
+  expect(result.campaigns[1]?.archivedAt).toBe(at);
+  expect(giveawayMessage(new AdminError("campaign_archived", 409))).toBe(
+    "This campaign is archived because a newer campaign was started.",
+  );
+});

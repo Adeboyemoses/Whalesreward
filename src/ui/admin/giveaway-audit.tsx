@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { AdminSession } from "@/client/admin-session";
 import { adminTime } from "@/client/admin-display";
 import { reconciliationHistorySelection } from "@/client/admin-checklist-state";
@@ -32,7 +32,9 @@ import { StoredChecks } from "./checklist-outcomes";
 type AuditTab = "reconciliation" | "changes" | "sources";
 
 type StoredDraft = {
+  draftCampaignId?: string | null;
   savedId?: string | null;
+  savedCampaignId?: string | null;
   reconciliationId?: string | null;
   message?: string;
 };
@@ -48,34 +50,66 @@ export function GiveawayAuditPage({ session }: { session: AdminSession }) {
   const checklistApi = useChecklistApi();
   const checklistMutation = useChecklistMutation();
   const { store } = useAdminSession();
+  const router = useRouter();
   const search = useSearchParams();
 
   const sales = !!session.permissions?.includes("sales");
   const draft = store.lists.get("giveaway:draft") as StoredDraft | undefined;
+  const requestedCampaignId = search.get("campaignId") ?? undefined;
 
-  const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(
-    () => search.get("snapshotId") ?? draft?.savedId ?? null,
-  );
+  const [selectedSnapshot, setSelectedSnapshot] = useState<{
+    campaignId: string | null;
+    id: string | null;
+  }>(() => {
+    const querySnapshotId = search.get("snapshotId");
+    return {
+      campaignId: querySnapshotId
+        ? (requestedCampaignId ?? null)
+        : (requestedCampaignId ?? draft?.savedCampaignId ?? null),
+      id:
+        querySnapshotId ??
+        (!requestedCampaignId ? draft?.savedId : null) ??
+        null,
+    };
+  });
   const [auditTab, setAuditTab] = useState<AuditTab>(() =>
     parseAuditTab(search.get("tab"), sales),
   );
 
   const load = useCallback(async () => {
-    const { campaign } = await api.campaign();
+    const { campaigns } = await api.campaigns();
+    const campaign =
+      (requestedCampaignId
+        ? campaigns.find((c) => c.id === requestedCampaignId)
+        : undefined) ??
+      campaigns.find((c) => !c.archivedAt) ??
+      campaigns[0] ??
+      null;
     const projection = campaign
       ? await checklistApi.checklist(campaign.id)
       : null;
-    return { campaign, ready: projection?.readiness ?? null, projection };
-  }, [api, checklistApi]);
+    return {
+      campaigns,
+      campaign,
+      ready: projection?.readiness ?? null,
+      projection,
+    };
+  }, [api, checklistApi, requestedCampaignId]);
 
   const result = useGiveawayRead(
-    `audit:current:${checklistMutation.serial}`,
+    `audit:current:${requestedCampaignId ?? "active"}:${checklistMutation.serial}`,
     load,
   );
+  const campaigns = result.data?.campaigns ?? [];
   const campaign =
     result.data?.ready?.campaign ?? result.data?.campaign ?? null;
   const activeSnapshotId =
-    selectedSnapshotId ?? campaign?.latestSnapshotId ?? null;
+    (campaign &&
+    (!selectedSnapshot.campaignId || selectedSnapshot.campaignId === campaign.id)
+      ? selectedSnapshot.id
+      : null) ??
+    campaign?.latestSnapshotId ??
+    null;
 
   const loadSnapshots = useCallback(
     async () => (campaign ? api.snapshots(campaign.id) : null),
@@ -99,27 +133,73 @@ export function GiveawayAuditPage({ session }: { session: AdminSession }) {
   );
   const snapshot = snapshotResult.data;
 
+  const matchingDraftReconciliation =
+    !draft?.savedCampaignId || draft.savedCampaignId === campaign?.id
+      ? draft?.reconciliationId
+      : null;
   const historicalIds = reconciliationHistorySelection(
-    search.get("reconciliationId") ?? draft?.reconciliationId ?? null,
+    search.get("reconciliationId") ?? matchingDraftReconciliation ?? null,
     result.data?.projection?.latestStoredResultId,
   );
   const effectiveTab: AuditTab =
     !sales && auditTab === "sources" ? "reconciliation" : auditTab;
+  const backParams = new URLSearchParams({
+    ...(campaign ? { campaignId: campaign.id } : {}),
+    tab: "results",
+  }).toString();
 
   return (
     <div className="wr-giveaway-page">
       <PageHead
         title="Immutable audit trail"
         eyebrow="Leaderboards / Finalize / Audit"
-        subtitle="Read-only compliance evidence, historical reconciliation receipts, exclusions, and source purchase lineage."
+        subtitle={
+          campaign
+            ? `${campaign.name} · Read-only compliance evidence, historical reconciliation receipts, exclusions, and source purchase lineage.`
+            : "Read-only compliance evidence, historical reconciliation receipts, exclusions, and source purchase lineage."
+        }
         back={{
-          href: "/admin/leaderboards/finalize?tab=results",
+          href: `/admin/leaderboards/finalize?${backParams}`,
           label: "Back to certified winners",
         }}
       />
       <ChecklistPending />
       <GiveawayReadState {...result} />
-      {draft?.message && <Notice role="status">{draft.message}</Notice>}
+      {campaigns.length > 1 && campaign && (
+        <div className="wr-giveaway-toolbar">
+          <SelectField
+            label="Campaign"
+            value={campaign.id}
+            onChange={(nextId) => {
+              setSelectedSnapshot({ campaignId: nextId, id: null });
+              router.push(
+                `/admin/leaderboards/finalize/audit?campaignId=${encodeURIComponent(nextId)}`,
+              );
+            }}
+          >
+            {campaigns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} {c.archivedAt ? "(Archived)" : "(Active)"}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      )}
+      {campaign?.archivedAt && (
+        <Notice tone="info">
+          Viewing archived campaign <strong>{campaign.name}</strong>{" "}
+          (read-only).
+        </Notice>
+      )}
+      {(() => {
+        const draftOwnerId = draft?.savedCampaignId ?? draft?.draftCampaignId;
+        return (
+          draft?.message &&
+          (!draftOwnerId || draftOwnerId === campaign?.id) && (
+            <Notice role="status">{draft.message}</Notice>
+          )
+        );
+      })()}
 
       {!result.busy && !result.error && !campaign && (
         <Notice tone="warning">
@@ -150,7 +230,12 @@ export function GiveawayAuditPage({ session }: { session: AdminSession }) {
                 <SelectField
                   label="Audit snapshot"
                   value={activeSnapshotId ?? ""}
-                  onChange={(id) => setSelectedSnapshotId(id || null)}
+                  onChange={(id) =>
+                    setSelectedSnapshot({
+                      campaignId: campaign?.id ?? null,
+                      id: id || null,
+                    })
+                  }
                 >
                   {activeSnapshotId &&
                     !snapshotsResult.data.items.some(

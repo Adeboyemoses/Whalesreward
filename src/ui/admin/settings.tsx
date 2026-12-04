@@ -20,6 +20,7 @@ import { Button, DataTable, KeyValueList, Notice, TextField } from "@/ui";
 import { PageHead, Sheet, productNames } from "./station-common";
 import { useAdminSession } from "./session";
 import {
+  ArchivedCampaignsTable,
   GiveawayEditor,
   timingReason,
   campaignTime,
@@ -33,15 +34,18 @@ const copyText = (value: Settings["retention"]["storedCopyPolicy"]) =>
     original_and_compressed: "Original + compressed",
   })[value];
 function Timing({
+  name,
   timing,
   timezone,
 }: {
+  name?: string;
   timing: NonNullable<Settings["campaign"]>["timing"] | undefined;
   timezone: string;
 }) {
   return (
     <KeyValueList
       items={[
+        ...(name ? [{ label: "Campaign", value: name }] : []),
         {
           label: "Launch",
           value: campaignTime(timing?.launchAt, timing?.timezone ?? timezone),
@@ -403,40 +407,55 @@ function SettingsContent({
                   title="Giveaway timing"
                   badge={
                     <span className="wr-pill wr-sm">
-                      {settings.timingLocked
-                        ? "Locked"
-                        : settings.campaign
-                          ? "Editable before start"
-                          : "Not configured"}
+                      {settings.campaign?.latestSnapshotId
+                        ? "Finalized"
+                        : settings.timingLocked
+                          ? "Locked"
+                          : settings.campaign
+                            ? "Editable before start"
+                            : "Not configured"}
                     </span>
                   }
                 >
                   <Timing
+                    name={settings.campaign?.name}
                     timing={settings.campaign?.timing}
                     timezone={settings.station.timezone}
                   />
-                  <Link
-                    className="wr-btn wr-btn-secondary wr-settings-inline-action"
-                    href="/admin/settings/giveaway"
-                  >
+                  <div className="wr-row wr-settings-inline-action">
                     {session.role?.isOwner &&
-                    settings.timingPolicyVersion &&
-                    !settings.timingLocked
-                      ? settings.campaign
-                        ? "Edit giveaway settings"
-                        : "Create campaign"
-                      : "View giveaway settings"}
-                  </Link>
-                  {session.role?.isOwner &&
-                    session.permissions?.includes("sales") &&
-                    settings.campaign && (
-                      <Link
-                        className="wr-btn wr-btn-secondary wr-settings-inline-action"
-                        href="/admin/leaderboards/finalize/manager"
-                      >
-                        Campaign station manager
-                      </Link>
-                    )}
+                      settings.timingPolicyVersion &&
+                      settings.campaign?.latestSnapshotId && (
+                        <Link
+                          className="wr-btn wr-btn-primary"
+                          href="/admin/settings/giveaway?mode=new"
+                        >
+                          Start new campaign
+                        </Link>
+                      )}
+                    <Link
+                      className="wr-btn wr-btn-secondary"
+                      href="/admin/settings/giveaway"
+                    >
+                      {session.role?.isOwner &&
+                      settings.timingPolicyVersion &&
+                      !settings.timingLocked
+                        ? settings.campaign
+                          ? "Edit giveaway settings"
+                          : "Create campaign"
+                        : "View giveaway settings"}
+                    </Link>
+                    {session.role?.isOwner &&
+                      session.permissions?.includes("sales") &&
+                      settings.campaign && (
+                        <Link
+                          className="wr-btn wr-btn-secondary"
+                          href="/admin/leaderboards/finalize/manager"
+                        >
+                          Campaign station manager
+                        </Link>
+                      )}
+                  </div>
                   <p className="wr-help">{timingReason(settings, session)}</p>
                 </Sheet>
                 <Sheet
@@ -506,6 +525,12 @@ function SettingsContent({
                   ]}
                 />
               </Sheet>
+              <ArchivedCampaignsTable
+                archivedCampaigns={settings.archivedCampaigns}
+                canViewLeaderboards={
+                  !!session.permissions?.includes("leaderboards")
+                }
+              />
               {historyError && (
                 <Notice role="alert" tone="danger">
                   {historyError}
