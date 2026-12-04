@@ -127,6 +127,7 @@ it("P-28 audit requires complete creation values and an exact campaign target", 
     target: { ...event.target, kind: "campaign" },
     changes: [
       { field: "campaignId", before: null, after: id },
+      { field: "campaignName", before: null, after: "Q1 2027 Giveaway" },
       { field: "settingsVersionId", before: null, after: id },
       { field: "settingsVersion", before: "1", after: "2" },
       { field: "campaignVersion", before: null, after: "1" },
@@ -143,6 +144,21 @@ it("P-28 audit requires complete creation values and an exact campaign target", 
     ],
   };
   expect(m4SettingsAuditSchema.safeParse(creation).success).toBe(true);
+  expect(
+    timingReviewSchema.safeParse({
+      kind: "create",
+      campaignId: null,
+      expectedCampaignVersion: null,
+      expectedVersion: 2,
+      name: "Call 08012345678",
+      launchAt: "2026-12-01T00:00:00Z",
+      purchaseStart: "2026-12-02T00:00:00Z",
+      purchaseCutoff: "2026-12-10T00:00:00Z",
+      timezone: "Africa/Lagos",
+      graceHours: 0,
+      reason: "Start second campaign",
+    }).success,
+  ).toBe(false);
   for (const timezone of ["+01:00", "-04:00"])
     expect(
       m4SettingsAuditSchema.safeParse({

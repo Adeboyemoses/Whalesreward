@@ -36,11 +36,13 @@ export const campaignSchema = z.strictObject({
   latestSnapshotId: authId.nullable(),
   reconciliationRequired: z.boolean(),
   reconciledDataVersion: z.string().nullable(),
+  archivedAt: instant.nullable(),
 });
 export const settingsSchema = z.strictObject({
   version,
   settingsVersionId: authId.nullable(),
   campaign: campaignSchema.nullable(),
+  archivedCampaigns: z.array(campaignSchema),
   timingPolicyVersion: z.string().max(120).nullable(),
   timingLocked: z.boolean(),
   retention: retentionSchema,
@@ -76,6 +78,7 @@ const timingCreate = z.strictObject({
   kind: z.literal("create"),
   campaignId: z.null(),
   expectedCampaignVersion: z.null(),
+  name: z.string().trim().min(1).max(120).refine(safeAuditText).optional(),
 });
 const timingUpdate = z.strictObject({
   ...timingInputs,

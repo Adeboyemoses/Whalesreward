@@ -37,6 +37,7 @@ const timingReviewResult = z.strictObject({
   proposal: z.strictObject({
     kind: z.enum(["create", "update"]),
     campaignId: z.string().uuid().nullable(),
+    name: z.string().optional(),
     launchAt: z.string(),
     purchaseStart: z.string(),
     purchaseCutoff: z.string(),
@@ -111,6 +112,9 @@ export class AdminSettingsApi {
     const normalized = {
       kind: proposal.kind,
       campaignId: proposal.campaignId,
+      ...(proposal.kind === "create" && proposal.name !== undefined
+        ? { name: proposal.name }
+        : {}),
       launchAt: proposal.launchAt,
       purchaseStart: proposal.purchaseStart,
       purchaseCutoff: proposal.purchaseCutoff,
@@ -145,7 +149,9 @@ export class AdminSettingsApi {
       ) ||
       !campaign ||
       (proposal.kind === "create"
-        ? review.before.campaign !== null || campaign.id !== null
+        ? (review.before.campaign !== null &&
+            !review.before.campaign.latestSnapshotId) ||
+          campaign.id !== null
         : review.before.campaign?.id !== proposal.campaignId ||
           review.before.campaign.version !== proposal.expectedCampaignVersion ||
           campaign.id !== proposal.campaignId) ||
@@ -180,9 +186,10 @@ export class AdminSettingsApi {
           BigInt(proposal.graceHours) * 3600000000n ||
       !Number.isSafeInteger(proposal.graceHours) ||
       proposal.graceHours < 0 ||
-      review.before.timingLocked ||
-      (review.before.campaign &&
-        !same(campaign, { ...review.before.campaign, timing }))
+      (proposal.kind === "update" &&
+        (review.before.timingLocked ||
+          (review.before.campaign &&
+            !same(campaign, { ...review.before.campaign, timing }))))
     )
       throw new AdminError("invalid_response", 200);
     return review;
@@ -198,9 +205,12 @@ export class AdminSettingsApi {
           operationId: adminOperationId(),
         }),
       ),
-      before: review.before.campaign
-        ? Object.freeze({ ...review.before.campaign.timing })
-        : null,
+      before:
+        review.proposal.kind === "create"
+          ? null
+          : review.before.campaign
+            ? Object.freeze({ ...review.before.campaign.timing })
+            : null,
       after: Object.freeze({ ...review.after.campaign!.timing }),
     });
   }
@@ -327,6 +337,8 @@ export function settingsMessage(error: unknown): string {
           "Only an Owner with settings permission can create or change campaign timing.",
         campaign_exists:
           "A campaign has already been created. Reload settings and review the saved campaign.",
+        campaign_window_overlap:
+          "New campaign launch and purchase start must be after the previous campaign's purchase cutoff.",
         timing_locked:
           "Campaign timing is locked because purchases have started or a result has been saved.",
         timing_invalid:

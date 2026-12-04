@@ -658,6 +658,7 @@ describe("P-28 Owner campaign setup acceptance", () => {
       expect(event.changes.map((c) => c.field).sort()).toEqual(
         [
           "campaignId",
+          ...(action === "campaign_created" ? ["campaignName"] : []),
           "settingsVersionId",
           "settingsVersion",
           "campaignVersion",

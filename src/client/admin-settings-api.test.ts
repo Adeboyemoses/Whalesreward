@@ -11,6 +11,7 @@ const settings = {
   version: 1,
   settingsVersionId: null,
   campaign: null,
+  archivedCampaigns: [],
   timingPolicyVersion: null,
   timingLocked: false,
   retention: {
@@ -216,6 +217,7 @@ describe("P-28 timing boundary", () => {
     latestSnapshotId: null,
     reconciliationRequired: true,
     reconciledDataVersion: null,
+    archivedAt: null,
   };
   const { expectedVersion, expectedCampaignVersion, ...submitted } = proposal;
   const reviewed = {
@@ -319,5 +321,71 @@ describe("P-28 timing boundary", () => {
         vi.fn().mockResolvedValue(changed) as typeof adminRequest,
       ).reviewTiming(proposal),
     ).rejects.toMatchObject({ code: "invalid_response" });
+  });
+  it("supports rollover creation when the prior campaign is finalized", async () => {
+    const finalizedBefore = {
+      ...before,
+      version: 3,
+      timingLocked: true,
+      campaign: {
+        ...campaign,
+        id,
+        latestSnapshotId: id,
+        archivedAt: null,
+      },
+    };
+    const rolloverProposal = {
+      ...proposal,
+      name: "Q1 2027 Giveaway",
+      expectedVersion: 3,
+    };
+    const rolloverReview = {
+      ...reviewed,
+      expectedVersion: 3,
+      before: finalizedBefore,
+      after: {
+        ...finalizedBefore,
+        campaign: {
+          ...campaign,
+          id: null,
+          name: "Q1 2027 Giveaway",
+          archivedAt: null,
+        },
+      },
+      proposal: {
+        kind: "create" as const,
+        campaignId: null,
+        name: "Q1 2027 Giveaway",
+        launchAt: proposal.launchAt,
+        purchaseStart: proposal.purchaseStart,
+        purchaseCutoff: proposal.purchaseCutoff,
+        timezone: proposal.timezone,
+        graceHours: proposal.graceHours,
+        reason: proposal.reason,
+      },
+    };
+    const receipt = {
+      id,
+      section: "giveaway",
+      kind: "create",
+      campaignId: "019ab100-0000-7000-8000-000000000002",
+      version: 4,
+      previousVersionId: id,
+      appliedAt: reviewed.asOf,
+      actor: { id, code: "ADMIN001", name: "Ada Williams" },
+      reason: proposal.reason,
+      before: null,
+      after: timing,
+      auditEventId: id,
+    };
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(rolloverReview)
+      .mockResolvedValueOnce(receipt);
+    const api = new AdminSettingsApi(request as typeof adminRequest);
+    const rev = await api.reviewTiming(rolloverProposal);
+    const frozen = api.freezeTiming(rev);
+    expect(frozen.before).toBeNull();
+    expect(await api.confirmTiming(frozen)).toEqual(receipt);
   });
 });

@@ -60,6 +60,89 @@ async function authority(
     throw new AuthError("temporarily_unavailable", 503);
   return { actor, station: stations[0]! };
 }
+async function loadCampaignPin(
+  db: pg.PoolClient,
+  station: { id: string; timezone: string },
+  c: {
+    id: string;
+    name: string;
+    version: number;
+    current_timing_version_id: string | null;
+    latest_snapshot_id: string | null;
+    reconciliation_required: boolean;
+    reconciled_data_version: string | null;
+    archived_text?: string | null;
+  },
+  dataVersion: string,
+  checkComplete: boolean,
+) {
+  const pin = c.current_timing_version_id
+    ? (
+        await db.query(
+          `SELECT *,to_char(launch_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') launch_text,
+    to_char(purchase_start AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') start_text,
+    to_char(purchase_cutoff AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') cutoff_text,
+    to_char(upload_deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') deadline_text
+    FROM settings_version WHERE id=$1 AND station_id=$2 AND campaign_id=$3`,
+          [c.current_timing_version_id, station.id, c.id],
+        )
+      ).rows[0]
+    : null;
+  if (c.current_timing_version_id && !pin)
+    throw new AuthError("temporarily_unavailable", 503);
+  if (
+    !pin &&
+    (
+      await db.query(
+        "SELECT 1 FROM settings_version WHERE station_id=$1 AND campaign_id=$2 AND section IS DISTINCT FROM 'retention' LIMIT 1",
+        [station.id, c.id],
+      )
+    ).rowCount
+  )
+    throw new AuthError("temporarily_unavailable", 503);
+  if (pin && checkComplete) {
+    const history = (
+      await db.query(
+        `${timingHistoryCte} SELECT bool_and(timing_history_complete) AS complete FROM timing_history`,
+        [station.id],
+      )
+    ).rows[0];
+    if (
+      pin.section === "retention" ||
+      (pin.purchase_start === null && history?.complete !== true)
+    )
+      throw new AuthError("temporarily_unavailable", 503);
+  }
+  const timing = timingSchema.parse({
+    launchAt: pin?.launch_text ?? null,
+    purchaseStart: pin?.start_text ?? null,
+    purchaseCutoff: pin?.cutoff_text ?? null,
+    graceHours:
+      pin?.grace_hours ??
+      (pin?.upload_deadline && pin?.purchase_cutoff
+        ? (pin.upload_deadline.getTime() - pin.purchase_cutoff.getTime()) /
+          3600000
+        : null),
+    uploadDeadline: pin?.deadline_text ?? null,
+    timezone: pin?.timezone ?? station.timezone,
+    policyVersion: pin?.timing_policy_version ?? null,
+  });
+  return {
+    campaign: {
+      id: c.id,
+      name: c.name,
+      version: c.version,
+      settingsVersionId: c.current_timing_version_id ?? null,
+      timing,
+      dataVersion,
+      latestSnapshotId: c.latest_snapshot_id ?? null,
+      reconciliationRequired: c.reconciliation_required,
+      reconciledDataVersion: c.reconciled_data_version ?? null,
+      archivedAt: c.archived_text ?? null,
+    },
+    timing,
+  };
+}
 async function snapshot(
   db: pg.PoolClient,
   station: { id: string; name: string; timezone: string },
@@ -99,71 +182,28 @@ async function snapshot(
   ).rows;
   const campaigns = (
     await db.query(
-      "SELECT * FROM campaign WHERE station_id=$1 ORDER BY created_at DESC,id DESC LIMIT 2",
+      `SELECT *,to_char(archived_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS archived_text FROM campaign WHERE station_id=$1 ORDER BY (archived_at IS NULL) DESC,created_at DESC,id DESC`,
       [station.id],
     )
   ).rows;
-  if (campaigns.length > 1) throw new AuthError("temporarily_unavailable", 503);
-  const c = campaigns[0];
-  const pin = c?.current_timing_version_id
-    ? (
-        await db.query(
-          `SELECT *,to_char(launch_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') launch_text,
-    to_char(purchase_start AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') start_text,
-    to_char(purchase_cutoff AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') cutoff_text,
-    to_char(upload_deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') deadline_text
-    FROM settings_version WHERE id=$1 AND station_id=$2 AND campaign_id=$3`,
-          [c.current_timing_version_id, station.id, c.id],
-        )
-      ).rows[0]
+  const active = campaigns.filter((row) => row.archived_at === null);
+  if (active.length > 1) throw new AuthError("temporarily_unavailable", 503);
+  const c = active[0];
+  const archivedRows = campaigns.filter((row) => row.archived_at !== null);
+  const dataVersion = state?.data_version ?? "0";
+  const current = c
+    ? await loadCampaignPin(db, station, c, dataVersion, true)
     : null;
-  if (c?.current_timing_version_id && !pin)
-    throw new AuthError("temporarily_unavailable", 503);
-  if (
-    c &&
-    !pin &&
-    (
-      await db.query(
-        "SELECT 1 FROM settings_version WHERE station_id=$1 AND campaign_id=$2 AND section IS DISTINCT FROM 'retention' LIMIT 1",
-        [station.id, c.id],
-      )
-    ).rowCount
-  )
-    throw new AuthError("temporarily_unavailable", 503);
-  if (pin) {
-    const history = (
-      await db.query(
-        `${timingHistoryCte} SELECT bool_and(timing_history_complete) AS complete FROM timing_history`,
-        [station.id],
-      )
-    ).rows[0];
-    if (
-      pin.section === "retention" ||
-      (pin.purchase_start === null && history?.complete !== true)
-    )
-      throw new AuthError("temporarily_unavailable", 503);
-  }
-  const timing = c
-    ? timingSchema.parse({
-        launchAt: pin?.launch_text ?? null,
-        purchaseStart: pin?.start_text ?? null,
-        purchaseCutoff: pin?.cutoff_text ?? null,
-        graceHours:
-          pin?.grace_hours ??
-          (pin?.upload_deadline && pin?.purchase_cutoff
-            ? (pin.upload_deadline.getTime() - pin.purchase_cutoff.getTime()) /
-              3600000
-            : null),
-        uploadDeadline: pin?.deadline_text ?? null,
-        timezone: pin?.timezone ?? station.timezone,
-        policyVersion: pin?.timing_policy_version ?? null,
-      })
-    : null;
+  const archivedCampaigns = await Promise.all(
+    archivedRows.map(async (row) =>
+      (await loadCampaignPin(db, station, row, dataVersion, false)).campaign,
+    ),
+  );
   const timingLocked = c
     ? (
         await db.query(
           `SELECT EXISTS(SELECT 1 FROM giveaway_snapshot WHERE campaign_id=$1) OR ($2::timestamptz IS NOT NULL AND clock_timestamp()>=$2::timestamptz) AS locked`,
-          [c.id, timing?.purchaseStart],
+          [c.id, current?.timing.purchaseStart ?? null],
         )
       ).rows[0].locked
     : false;
@@ -172,19 +212,8 @@ async function snapshot(
     settingsVersionId: saved?.id ?? null,
     timingPolicyVersion: await recordedTimingPolicy(db, station.id),
     timingLocked,
-    campaign: c
-      ? {
-          id: c.id,
-          name: c.name,
-          version: c.version,
-          settingsVersionId: c.current_timing_version_id ?? null,
-          timing,
-          dataVersion: state?.data_version ?? "0",
-          latestSnapshotId: c.latest_snapshot_id ?? null,
-          reconciliationRequired: c.reconciliation_required,
-          reconciledDataVersion: c.reconciled_data_version ?? null,
-        }
-      : null,
+    campaign: current?.campaign ?? null,
+    archivedCampaigns,
     retention: saved?.full_snapshot
       ? settingsSchema.shape.retention.parse(saved.full_snapshot.retention)
       : {
@@ -399,7 +428,11 @@ async function timingReview(
   actorId: string,
   asOf: string,
 ) {
-  if (p.kind === "create" && before.campaign)
+  if (
+    p.kind === "create" &&
+    before.campaign &&
+    !before.campaign.latestSnapshotId
+  )
     throw new AuthError("campaign_exists", 409);
   if (p.kind === "update" && p.campaignId !== before.campaign?.id)
     throw new AuthError("not_found", 404);
@@ -409,7 +442,10 @@ async function timingReview(
       p.expectedCampaignVersion !== before.campaign?.version)
   )
     throw new AuthError("version_conflict", 409);
-  if (before.campaign?.settingsVersionId) {
+  if (
+    before.campaign?.settingsVersionId ||
+    before.archivedCampaigns.length > 0
+  ) {
     const history = (
       await db.query(
         `${timingHistoryCte} SELECT bool_and(timing_history_complete) AS complete FROM timing_history`,
@@ -463,7 +499,7 @@ async function timingReview(
     throw error;
   }
   if (
-    before.timingLocked ||
+    (p.kind === "update" && before.timingLocked) ||
     !(
       await db.query("SELECT clock_timestamp()<$1::timestamptz AS allowed", [
         timing.purchaseStart,
@@ -471,33 +507,57 @@ async function timingReview(
     ).rows[0].allowed
   )
     throw new AuthError("timing_locked", 409);
+  if (
+    p.kind === "create" &&
+    (before.campaign !== null || before.archivedCampaigns.length > 0)
+  ) {
+    const priorOk = (
+      await db.query<{ ok: boolean }>(
+        `SELECT NOT EXISTS(
+          SELECT 1 FROM campaign c
+          LEFT JOIN settings_version v ON v.id=c.current_timing_version_id AND v.campaign_id=c.id AND v.station_id=c.station_id
+          WHERE c.station_id=$1 AND (v.purchase_cutoff IS NULL OR $2::timestamptz<=v.purchase_cutoff OR $3::timestamptz<=v.purchase_cutoff)
+        ) AS ok`,
+        [before.station.id, timing.launchAt, timing.purchaseStart],
+      )
+    ).rows[0]!.ok;
+    if (!priorOk) throw new AuthError("campaign_window_overlap", 422);
+  }
   if (p.kind === "update" && hash(before.campaign!.timing) === hash(timing))
     throw new AuthError("no_change", 409);
+  const nextNumber = before.archivedCampaigns.length + (before.campaign ? 2 : 1);
+  const defaultName =
+    nextNumber === 1
+      ? `${before.station.name} campaign`
+      : `${before.station.name} · Campaign ${nextNumber}`;
   const after = reviewedSettingsSchema.parse({
     ...before,
-    campaign: before.campaign
-      ? { ...before.campaign, timing }
-      : {
-          id: null,
-          name: `${before.station.name} campaign`,
-          version: 1,
-          settingsVersionId: null,
-          timing,
-          dataVersion:
-            (
-              await db.query(
-                "SELECT data_version::text FROM station_reporting_state WHERE station_id=$1",
-                [before.station.id],
-              )
-            ).rows[0]?.data_version ?? "0",
-          latestSnapshotId: null,
-          reconciliationRequired: true,
-          reconciledDataVersion: null,
-        },
+    campaign:
+      p.kind === "update"
+        ? { ...before.campaign!, timing }
+        : {
+            id: null,
+            name: p.name ?? defaultName,
+            version: 1,
+            settingsVersionId: null,
+            timing,
+            dataVersion:
+              (
+                await db.query(
+                  "SELECT data_version::text FROM station_reporting_state WHERE station_id=$1",
+                  [before.station.id],
+                )
+              ).rows[0]?.data_version ?? "0",
+            latestSnapshotId: null,
+            reconciliationRequired: true,
+            reconciledDataVersion: null,
+            archivedAt: null,
+          },
   });
   const proposal = {
     kind: p.kind,
     campaignId: p.campaignId,
+    ...(p.kind === "create" && p.name !== undefined ? { name: p.name } : {}),
     launchAt: timing.launchAt,
     purchaseStart: timing.purchaseStart,
     purchaseCutoff: timing.purchaseCutoff,
@@ -537,9 +597,10 @@ async function commitTiming(
     "SELECT station_id FROM station_reporting_state WHERE station_id=$1 FOR UPDATE",
     [station.id],
   );
-  await db.query("SELECT id FROM campaign WHERE station_id=$1 FOR UPDATE", [
-    station.id,
-  ]);
+  await db.query(
+    "SELECT id FROM campaign WHERE station_id=$1 ORDER BY id FOR UPDATE",
+    [station.id],
+  );
   const before = await snapshot(db, station);
   const review = await timingReview(
     db,
@@ -550,14 +611,17 @@ async function commitTiming(
   );
   if (review.reviewDigest !== p.reviewDigest)
     throw new AuthError("review_stale", 409);
-  if (before.version === 2147483647 || before.campaign?.version === 2147483647)
+  if (
+    before.version === 2147483647 ||
+    before.campaign?.version === 2147483647
+  )
     throw new AuthError("version_conflict", 409);
   const id = newId(),
-    campaignId = before.campaign?.id ?? newId(),
+    campaignId = p.kind === "create" ? newId() : before.campaign!.id,
     auditId = newId(),
     changeId = newId(),
     version = before.version + 1,
-    campaignVersion = before.campaign ? before.campaign.version + 1 : 1;
+    campaignVersion = p.kind === "create" ? 1 : before.campaign!.version + 1;
   const timing = review.after.campaign!.timing;
   const actorSnapshot = await auditActor(db, actor.user_id);
   if (actorSnapshot.kind !== "admin")
@@ -570,22 +634,44 @@ async function commitTiming(
     AND NOT EXISTS(SELECT 1 FROM giveaway_snapshot WHERE campaign_id=$3) allowed`,
       [
         timing.purchaseStart,
-        before.campaign?.timing.purchaseStart ?? null,
+        p.kind === "update"
+          ? (before.campaign?.timing.purchaseStart ?? null)
+          : null,
         campaignId,
       ],
     )
   ).rows[0];
   if (!final.allowed) throw new AuthError("timing_locked", 409);
   const at = final.at;
+  if (p.kind === "create" && before.campaign) {
+    const archivedResult = await db.query(
+      "UPDATE campaign SET archived_at=$2::timestamptz,version=version+1 WHERE id=$1 AND station_id=$3 AND archived_at IS NULL AND latest_snapshot_id IS NOT NULL",
+      [before.campaign.id, at, station.id],
+    );
+    if (archivedResult.rowCount !== 1)
+      throw new AuthError("version_conflict", 409);
+  }
   if (p.kind === "create")
     await db.query(
       "INSERT INTO campaign(id,station_id,name,version,reconciliation_required,current_timing_version_id) VALUES($1,$2,$3,1,true,$4)",
       [campaignId, station.id, review.after.campaign!.name, id],
     );
+  const archivedAfter =
+    p.kind === "create" && before.campaign
+      ? [
+          {
+            ...before.campaign,
+            version: before.campaign.version + 1,
+            archivedAt: at,
+          },
+          ...before.archivedCampaigns,
+        ]
+      : before.archivedCampaigns;
   const after = settingsSchema.parse({
     ...review.after,
     version,
     settingsVersionId: id,
+    archivedCampaigns: archivedAfter,
     campaign: {
       ...review.after.campaign,
       id: campaignId,
@@ -594,6 +680,7 @@ async function commitTiming(
       dataVersion: (BigInt(review.after.campaign!.dataVersion) + 1n).toString(),
       reconciliationRequired: true,
       reconciledDataVersion: null,
+      archivedAt: null,
     },
   });
   await db.query(
@@ -622,8 +709,11 @@ async function commitTiming(
       p.operationId,
     ],
   );
+  const preserveStationLaunch =
+    before.archivedCampaigns.length > 0 ||
+    (p.kind === "create" && before.campaign !== null);
   const result = await db.query(
-    "UPDATE station_reporting_state SET settings_version=$2,current_settings_version_id=$3,launch_at=$6 WHERE station_id=$1 AND settings_version=$4 AND current_settings_version_id IS NOT DISTINCT FROM $5::uuid",
+    "UPDATE station_reporting_state SET settings_version=$2,current_settings_version_id=$3,launch_at=CASE WHEN $7 THEN COALESCE(launch_at,$6) ELSE $6 END WHERE station_id=$1 AND settings_version=$4 AND current_settings_version_id IS NOT DISTINCT FROM $5::uuid",
     [
       station.id,
       version,
@@ -631,6 +721,7 @@ async function commitTiming(
       p.expectedVersion,
       before.settingsVersionId,
       timing.launchAt,
+      preserveStationLaunch,
     ],
   );
   if (result.rowCount !== 1) throw new AuthError("version_conflict", 409);
@@ -649,6 +740,8 @@ async function commitTiming(
         );
   if (campaignResult.rowCount !== 1)
     throw new AuthError("version_conflict", 409);
+  const beforeTiming =
+    p.kind === "create" ? null : (before.campaign?.timing ?? null);
   const change = settingsChangeSchema.parse({
     id: changeId,
     section: "giveaway",
@@ -663,16 +756,25 @@ async function commitTiming(
       name: actorSnapshot.nameAtEvent,
     },
     reason: p.reason,
-    before: before.campaign?.timing ?? null,
+    before: beforeTiming,
     after: timing,
     auditEventId: auditId,
   });
   const fields = [
     {
       field: "campaignId",
-      before: before.campaign?.id ?? null,
+      before: p.kind === "create" ? null : (before.campaign?.id ?? null),
       after: campaignId,
     },
+    ...(p.kind === "create"
+      ? [
+          {
+            field: "campaignName",
+            before: null,
+            after: review.after.campaign!.name,
+          },
+        ]
+      : []),
     { field: "settingsVersionId", before: before.settingsVersionId, after: id },
     {
       field: "settingsVersion",
@@ -681,7 +783,10 @@ async function commitTiming(
     },
     {
       field: "campaignVersion",
-      before: before.campaign ? String(before.campaign.version) : null,
+      before:
+        p.kind === "create" || !before.campaign
+          ? null
+          : String(before.campaign.version),
       after: String(campaignVersion),
     },
     ...(
@@ -697,9 +802,7 @@ async function commitTiming(
     ).map((field) => ({
       field: field === "policyVersion" ? "timingPolicyVersion" : field,
       before:
-        before.campaign?.timing[field] == null
-          ? null
-          : String(before.campaign.timing[field]),
+        beforeTiming?.[field] == null ? null : String(beforeTiming[field]),
       after: timing[field] == null ? null : String(timing[field]),
     })),
   ];

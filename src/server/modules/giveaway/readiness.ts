@@ -100,7 +100,8 @@ export async function readiness(
     sources.some((s) => s.reasons.includes("timing_unresolved"))
   )
     blockers.push("eligibility_unresolved");
-  const canPrepare = blockers.length === 0;
+  const canPrepare = blockers.length === 0 && !c.archived_at;
+  if (c.archived_at) blockers.push("campaign_archived");
   if (c.reconciliation_required) blockers.push("reconciliation_required");
   const preview =
     canPrepare && !c.reconciliation_required
@@ -117,6 +118,7 @@ export async function readiness(
       asOf: c.now.toISOString(),
       canPrepare,
       canConfirm:
+        !c.archived_at &&
         Boolean(preview) &&
         c.reconciled_data_version !== null &&
         String(c.reconciled_data_version) === c.data_version,

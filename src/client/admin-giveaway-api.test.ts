@@ -26,6 +26,7 @@ const campaign = {
   latestSnapshotId: null,
   reconciliationRequired: false,
   reconciledDataVersion: "7",
+  archivedAt: null,
   timing: {
     launchAt: at,
     purchaseStart: at,

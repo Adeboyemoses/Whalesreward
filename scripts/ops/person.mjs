@@ -572,7 +572,7 @@ export async function operate(pool, rawInput) {
     const campaigns = intended.bindings.length
       ? (
           await db.query(
-            "SELECT c.id,c.version,EXISTS(SELECT 1 FROM giveaway_manager_designation d JOIN admin a ON a.id=d.manager_admin_id WHERE d.id=c.manager_designation_id AND a.user_id=ANY($2::uuid[])) manager_cleared FROM campaign c WHERE c.station_id=$1 ORDER BY c.id",
+            "SELECT c.id,c.version,EXISTS(SELECT 1 FROM giveaway_manager_designation d JOIN admin a ON a.id=d.manager_admin_id WHERE d.id=c.manager_designation_id AND a.user_id=ANY($2::uuid[])) manager_cleared FROM campaign c WHERE c.station_id=$1 AND c.archived_at IS NULL ORDER BY c.id",
             [input.stationId, intended.bindings.map((b) => b.userId)],
           )
         ).rows

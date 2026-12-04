@@ -50,6 +50,7 @@ type CampaignRow = {
   census_version: number | null;
 
   policy_version: string | null;
+  archived_at: Date | null;
 };
 export type PhoneAudit = (
   db: pg.PoolClient,
@@ -281,6 +282,7 @@ export function createPhoneService(
           "giveaway_manager",
           { ...b, campaignId },
           async () => {
+            if (c.archived_at) fail("campaign_archived");
             if (c.version !== b.expectedVersion) fail("version_conflict");
             if (c.manager_admin_id === b.managerAdminId) fail("no_change");
             const target = (
@@ -352,6 +354,7 @@ export function createPhoneService(
           "giveaway_census",
           { ...b, campaignId },
           async () => {
+            if (c.archived_at) fail("campaign_archived");
             guard(c, b);
             await readyTime(db, c, b.kind);
             const requiredIds = await required(db, c.station_id);
@@ -445,6 +448,7 @@ export function createPhoneService(
           "giveaway_phone_exclusion",
           { ...b, campaignId, phoneId },
           async () => {
+            if (c.archived_at) fail("campaign_archived");
             guard(c, b);
             await readyTime(db, c, b.kind);
             const phone = (await census(db, c)).find((p) => p.id === phoneId);
@@ -602,6 +606,7 @@ export function createPhoneService(
           "giveaway_phone_decision",
           { ...b, campaignId, exclusionId },
           async () => {
+            if (c.archived_at) fail("campaign_archived");
             if (
               p &&
               (e.content.proposerPerson?.bindingId !== p.bindingId ||
@@ -737,6 +742,7 @@ export function createPhoneService(
           "giveaway_phone_check",
           { ...b, campaignId },
           async () => {
+            if (c.archived_at) fail("campaign_archived");
             guard(c, b);
             await readyTime(db, c, b.kind);
             const phones = await census(db, c);

@@ -951,6 +951,7 @@ export const historicalAuditEventSchema = z.strictObject({
 // M4 settings events have their own closed schema; M3 remains version 1.
 const m4SettingsValues = {
   campaignId: auditId,
+  campaignName: text,
   settingsVersionId: auditId,
   settingsVersion: positive,
   campaignVersion: positive,
@@ -1027,6 +1028,7 @@ export const m4SettingsAuditSchema = z
             "timezone",
             "timingPolicyVersion",
           ];
+    const optional = v.action === "campaign_created" ? ["campaignName"] : [];
     const fields = v.changes.map((c) => c.field);
     if (
       v.target.kind !==
@@ -1037,8 +1039,8 @@ export const m4SettingsAuditSchema = z
       v.actor.kind !== "admin" ||
       !v.operationId ||
       new Set(fields).size !== fields.length ||
-      fields.length !== required.length ||
-      required.some((f) => !fields.includes(f))
+      required.some((f) => !fields.includes(f)) ||
+      fields.some((f) => !required.includes(f) && !optional.includes(f))
     )
       ctx.addIssue({ code: "custom", message: "Invalid M4 audit mapping" });
     if (v.action !== "retention_intent_changed") {
