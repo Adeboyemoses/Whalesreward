@@ -3,6 +3,16 @@
 Where each requirement stands. The EM updates the rows its work order touched at session close (`close-session` skill). Status: `todo` → `building` → `on-staging` → `accepted`. A row reaches `on-staging` only with a named test (invariants) or a design-parity check (boards).
 
 
+## P-31 Multi-Campaign Rollover READY — 4 Dec 2026
+
+[Core PR #213](https://github.com/Adeboyemoses/Whalesreward/pull/213) merged squash at `7782bc51450bc3d1fea110752d116ee5528de488` (reviewed head `fd2ae414d3961df87bd892da715ce9222fe9d1e3`, high tier round 1/3) and [App PR #214](https://github.com/Adeboyemoses/Whalesreward/pull/214) merged squash at `7a5bb415479b35fbd70c99f208fbf64b70743f40` (reviewed head `9748be25abc556798fae9101afe75d3624ff7dc5`, high tier round 3/3). Both `code-reviewer`, `security-reviewer`, and `integrity-reviewer` PASS with 0 blocking findings.
+
+| Invariants / boundary | Named verification | Status |
+| --- | --- | --- |
+| I-22/I-41/I-45 rollover precondition, naming & non-overlapping windows | `tests/integration/multi-campaign-rollover.test.ts`: unfinalized create blocked, overlapping `launchAt`/`purchaseStart` rejected `422 campaign_window_overlap`, optional custom `name` (`1..120`, `safeAuditText`) audited, atomic archival on successor create, `AdminGiveawayApi` & `AdminSettingsApi` unit specs | on-staging; at most one active (`archived_at IS NULL`) campaign per station enforced by `uq_campaign_station_active` |
+| I-45/I-46 archived campaign immutability & settlement isolation | `tests/integration/multi-campaign-rollover.test.ts`: `campaign_archived_requires_snapshot` & `guard_campaign_archive_immutable` DB triggers block direct mutations, `409 campaign_archived` blocks API mutations on archived campaigns, historical snapshots/sources/audit reads remain intact, Campaign 2 readiness/phone census/settlement isolated | on-staging; archived campaigns permanently read-only |
+| I-44/I-45/I-46 Admin Portal rollover, Past campaigns & campaign switchers | `tests/e2e/multi-campaign-rollover.spec.ts` (`desktop` & `attendant`) + `src/client/admin-giveaway-api.test.ts`: Certified Winners `"Start new campaign"` CTA -> `?mode=new` custom name rollover -> **Past campaigns** (`ArchivedCampaignsTable`) -> Leaderboards campaign selector -> archived read-only Certified Winners & Immutable Audit Trail -> clean successor session state (`giveaway:draft` isolation) | on-staging; `27/27 desktop`, `15/15 attendant`, all 5 CI checks green; Earl's staging acceptance pending |
+
 ## WHR-184 bound campaign proof READY — 19 Nov 2026
 
 [Feature PR #171](https://github.com/Adeboyemoses/Whalesreward/pull/171) merged green at `4fe42cd1c4098f6796b92f458189d0f0090b373e`; PR head `f3e8817253c20e5a6c344b48c797ca251f244eab`, reviewed code `d03197bb65359c8dd1a205c811962f1c3c5f6211`. Code/security/integrity PASS round 1/3. No policy activation, backfill or new board parity claim. [Verification and named tests](../qa/verification-2026-11-19-proof.md).
