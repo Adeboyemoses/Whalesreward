@@ -59,13 +59,18 @@ export function GiveawayAuditPage({ session }: { session: AdminSession }) {
   const [selectedSnapshot, setSelectedSnapshot] = useState<{
     campaignId: string | null;
     id: string | null;
-  }>(() => ({
-    campaignId: requestedCampaignId ?? draft?.savedCampaignId ?? null,
-    id:
-      search.get("snapshotId") ??
-      (!requestedCampaignId ? draft?.savedId : null) ??
-      null,
-  }));
+  }>(() => {
+    const querySnapshotId = search.get("snapshotId");
+    return {
+      campaignId: querySnapshotId
+        ? (requestedCampaignId ?? null)
+        : (requestedCampaignId ?? draft?.savedCampaignId ?? null),
+      id:
+        querySnapshotId ??
+        (!requestedCampaignId ? draft?.savedId : null) ??
+        null,
+    };
+  });
   const [auditTab, setAuditTab] = useState<AuditTab>(() =>
     parseAuditTab(search.get("tab"), sales),
   );
@@ -185,7 +190,10 @@ export function GiveawayAuditPage({ session }: { session: AdminSession }) {
           (read-only).
         </Notice>
       )}
-      {draft?.message && <Notice role="status">{draft.message}</Notice>}
+      {draft?.message &&
+        (!draft.savedCampaignId || draft.savedCampaignId === campaign?.id) && (
+          <Notice role="status">{draft.message}</Notice>
+        )}
 
       {!result.busy && !result.error && !campaign && (
         <Notice tone="warning">

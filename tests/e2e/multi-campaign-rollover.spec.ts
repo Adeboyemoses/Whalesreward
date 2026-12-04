@@ -106,6 +106,18 @@ test("P-31 finalized campaign rollover via UI keeps archived winners and audit r
       new RegExp(`/admin/leaderboards/finalize\\?campaignId=${c.id}&tab=results`),
     );
 
+    // Visit Finalize for the newly started successor campaign in the same session:
+    // no snapshot message, result availability, or preview from Campaign 1 leaks across.
+    await page.goto("/admin/leaderboards/finalize");
+    await expect(page.getByRole("main")).toContainText("Q1 2027 Giveaway");
+    await expect(page.getByRole("main")).not.toContainText(/Snapshot \d+ saved/i);
+    await expect(
+      page.getByRole("tab", { name: /Certified winners & audit trail/ }),
+    ).toContainText("None yet");
+    await expect(
+      page.getByRole("tab", { name: /Prepare preview/ }),
+    ).toBeVisible();
+
     await page.goto("/admin/leaderboards");
     const campaignSelect = page.getByLabel("Campaign", { exact: true });
     await expect(campaignSelect).toBeVisible();

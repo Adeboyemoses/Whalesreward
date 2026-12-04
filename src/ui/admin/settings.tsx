@@ -20,6 +20,7 @@ import { Button, DataTable, KeyValueList, Notice, TextField } from "@/ui";
 import { PageHead, Sheet, productNames } from "./station-common";
 import { useAdminSession } from "./session";
 import {
+  ArchivedCampaignsTable,
   GiveawayEditor,
   timingReason,
   campaignTime,
@@ -524,58 +525,12 @@ function SettingsContent({
                   ]}
                 />
               </Sheet>
-              {settings.archivedCampaigns.length > 0 && (
-                <DataTable
-                  caption="Past campaigns"
-                  summary="Finalized campaigns archived when a newer campaign started"
-                  columns={[
-                    { key: "name", label: "Campaign" },
-                    { key: "window", label: "Purchase window" },
-                    { key: "archivedAt", label: "Archived" },
-                    { key: "results", label: "Results" },
-                  ]}
-                  rows={settings.archivedCampaigns.map((archived) => ({
-                    id: archived.id,
-                    cells: {
-                      name: (
-                        <>
-                          <strong>{archived.name}</strong>
-                          <span className="wr-sub wr-mono">{archived.id}</span>
-                        </>
-                      ),
-                      window: (
-                        <>
-                          {campaignTime(
-                            archived.timing.purchaseStart,
-                            archived.timing.timezone,
-                          )}{" "}
-                          →{" "}
-                          {campaignTime(
-                            archived.timing.purchaseCutoff,
-                            archived.timing.timezone,
-                          )}
-                          <span className="wr-sub">
-                            {archived.timing.timezone}
-                          </span>
-                        </>
-                      ),
-                      archivedAt: archived.archivedAt
-                        ? adminTime(archived.archivedAt)
-                        : "—",
-                      results: session.permissions?.includes("leaderboards") ? (
-                        <Link
-                          className="wr-btn wr-btn-secondary wr-btn-sm"
-                          href={`/admin/leaderboards/finalize?campaignId=${encodeURIComponent(archived.id)}&tab=results`}
-                        >
-                          Certified winners
-                        </Link>
-                      ) : (
-                        <span className="wr-sub">Archived · Read-only</span>
-                      ),
-                    },
-                  }))}
-                />
-              )}
+              <ArchivedCampaignsTable
+                archivedCampaigns={settings.archivedCampaigns}
+                canViewLeaderboards={
+                  !!session.permissions?.includes("leaderboards")
+                }
+              />
               {historyError && (
                 <Notice role="alert" tone="danger">
                   {historyError}

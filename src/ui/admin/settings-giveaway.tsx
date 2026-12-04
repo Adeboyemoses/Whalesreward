@@ -242,6 +242,7 @@ export function GiveawayEditor({
         const receipt = await api.confirmTiming(frozen);
         if (!valid()) return;
         store.lists.delete("settings:giveaway");
+        store.lists.delete("giveaway:draft");
         onSaved(
           `Campaign timing saved · campaign ${receipt.section === "giveaway" ? receipt.campaignId : ""} · settings version ${receipt.version}.`,
         );
@@ -637,56 +638,71 @@ export function GiveawayEditor({
         <p>Timing settings alone do not finalize a leaderboard.</p>
       </Sheet>
     </div>
-      {!confirming && settings.archivedCampaigns.length > 0 && (
-        <DataTable
-          caption="Past campaigns"
-          summary="Finalized campaigns archived when a newer campaign started"
-          columns={[
-            { key: "name", label: "Campaign" },
-            { key: "window", label: "Purchase window" },
-            { key: "archivedAt", label: "Archived" },
-            { key: "results", label: "Results" },
-          ]}
-          rows={settings.archivedCampaigns.map((archived) => ({
-            id: archived.id,
-            cells: {
-              name: (
-                <>
-                  <strong>{archived.name}</strong>
-                  <span className="wr-sub wr-mono">{archived.id}</span>
-                </>
-              ),
-              window: (
-                <>
-                  {campaignTime(
-                    archived.timing.purchaseStart,
-                    archived.timing.timezone,
-                  )}{" "}
-                  →{" "}
-                  {campaignTime(
-                    archived.timing.purchaseCutoff,
-                    archived.timing.timezone,
-                  )}
-                  <span className="wr-sub">{archived.timing.timezone}</span>
-                </>
-              ),
-              archivedAt: archived.archivedAt
-                ? adminTime(archived.archivedAt)
-                : "—",
-              results: session.permissions?.includes("leaderboards") ? (
-                <Link
-                  className="wr-btn wr-btn-secondary wr-btn-sm"
-                  href={`/admin/leaderboards/finalize?campaignId=${encodeURIComponent(archived.id)}&tab=results`}
-                >
-                  Certified winners
-                </Link>
-              ) : (
-                <span className="wr-sub">Archived · Read-only</span>
-              ),
-            },
-          }))}
+      {!confirming && (
+        <ArchivedCampaignsTable
+          archivedCampaigns={settings.archivedCampaigns}
+          canViewLeaderboards={!!session.permissions?.includes("leaderboards")}
         />
       )}
     </>
+  );
+}
+
+export function ArchivedCampaignsTable({
+  archivedCampaigns,
+  canViewLeaderboards,
+}: {
+  archivedCampaigns: Settings["archivedCampaigns"];
+  canViewLeaderboards: boolean;
+}) {
+  if (archivedCampaigns.length === 0) return null;
+  return (
+    <DataTable
+      caption="Past campaigns"
+      summary="Finalized campaigns archived when a newer campaign started"
+      columns={[
+        { key: "name", label: "Campaign" },
+        { key: "window", label: "Purchase window" },
+        { key: "archivedAt", label: "Archived" },
+        { key: "results", label: "Results" },
+      ]}
+      rows={archivedCampaigns.map((archived) => ({
+        id: archived.id,
+        cells: {
+          name: (
+            <>
+              <strong>{archived.name}</strong>
+              <span className="wr-sub wr-mono">{archived.id}</span>
+            </>
+          ),
+          window: (
+            <>
+              {campaignTime(
+                archived.timing.purchaseStart,
+                archived.timing.timezone,
+              )}{" "}
+              →{" "}
+              {campaignTime(
+                archived.timing.purchaseCutoff,
+                archived.timing.timezone,
+              )}
+            </>
+          ),
+          archivedAt: archived.archivedAt
+            ? adminTime(archived.archivedAt)
+            : "—",
+          results: canViewLeaderboards ? (
+            <Link
+              className="wr-btn wr-btn-secondary wr-btn-sm"
+              href={`/admin/leaderboards/finalize?campaignId=${encodeURIComponent(archived.id)}&tab=results`}
+            >
+              Certified winners
+            </Link>
+          ) : (
+            <span className="wr-sub">Archived · Read-only</span>
+          ),
+        },
+      }))}
+    />
   );
 }

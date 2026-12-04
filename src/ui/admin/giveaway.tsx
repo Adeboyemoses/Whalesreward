@@ -62,6 +62,7 @@ type Draft = {
   error: string;
   message: string;
   stopped: boolean;
+  draftCampaignId: string | null;
   savedId: string | null;
   savedCampaignId: string | null;
   reconciliationId: string | null;
@@ -73,6 +74,7 @@ const emptyDraft: Draft = {
   error: "",
   message: "",
   stopped: false,
+  draftCampaignId: null,
   savedId: null,
   savedCampaignId: null,
   reconciliationId: null,
@@ -607,20 +609,38 @@ export function GiveawayPage({
     suffixParams.set("campaignId", requestedCampaignId);
   if (category) suffixParams.set("category", category);
   const suffix = suffixParams.toString() ? `?${suffixParams.toString()}` : "";
+  const activePreview =
+    campaign && draft.preview?.campaignId === campaign.id
+      ? draft.preview
+      : null;
+  const sameCampaignDraft =
+    !!campaign &&
+    (draft.draftCampaignId === campaign.id ||
+      draft.savedCampaignId === campaign.id ||
+      draft.preview?.campaignId === campaign.id);
+  const sameSavedCampaign =
+    !!campaign && draft.savedCampaignId === campaign.id;
+  const activeSavedId = sameSavedCampaign ? draft.savedId : null;
+  const activeReconciliationId = sameSavedCampaign
+    ? draft.reconciliationId
+    : null;
+  const activeDraftMessage = sameCampaignDraft ? draft.message : "";
+  const activeDraftError = !campaign || sameCampaignDraft ? draft.error : "";
+  const activeDraftStopped = sameCampaignDraft && draft.stopped;
   const previewLoad = useCallback(
     async () =>
-      draft.preview
-        ? api.preview(draft.preview.campaignId, draft.preview.id)
+      activePreview
+        ? api.preview(activePreview.campaignId, activePreview.id)
         : null,
-    [api, draft.preview],
+    [api, activePreview],
   );
   const previewRead = useGiveawayRead(
-    `preview:${draft.preview?.id ?? "none"}`,
+    `preview:${activePreview?.id ?? "none"}`,
     previewLoad,
   );
   const currentPreview = previewRead.data;
   const canConfirm = !!(
-    draft.preview &&
+    activePreview &&
     currentPreview &&
     ready &&
     !previewRead.busy &&
@@ -632,13 +652,13 @@ export function GiveawayPage({
       ready,
       session.account.adminId ?? session.account.id,
     ) &&
-    currentPreview.contentDigest === draft.preview.contentDigest
+    currentPreview.contentDigest === activePreview.contentDigest
   );
   const dataAccepted = Boolean(
-    draft.preview?.id &&
-      acceptedPreviewId === draft.preview.id &&
+    activePreview?.id &&
+      acceptedPreviewId === activePreview.id &&
       canConfirm &&
-      !draft.stopped,
+      !activeDraftStopped,
   );
   const action = campaign?.latestSnapshotId
       ? "giveawayRevise"
@@ -683,6 +703,7 @@ export function GiveawayPage({
       update({
         ...draft,
         pending: { kind: "prepare", value: pending },
+        draftCampaignId: pending.campaignId,
         error: "",
         message: "",
         stopped: false,
@@ -695,7 +716,8 @@ export function GiveawayPage({
           message:
             "Reconciliation recorded. The saved result is unchanged; no new snapshot was created.",
           savedId: receipt.currentSnapshotId,
-          savedCampaignId: campaign!.id,
+          savedCampaignId: receipt.campaign.id,
+          draftCampaignId: receipt.campaign.id,
           reconciliationId: receipt.reconciliationId,
         });
         if (mounted.current) {
@@ -703,7 +725,7 @@ export function GiveawayPage({
           result.reload();
           router.push(
             `/admin/leaderboards/finalize/audit?${new URLSearchParams({
-              campaignId: campaign!.id,
+              campaignId: receipt.campaign.id,
               snapshotId: receipt.currentSnapshotId,
               reconciliationId: receipt.reconciliationId,
             }).toString()}`,
@@ -714,6 +736,7 @@ export function GiveawayPage({
           ...draft,
           pending: null,
           preview: receipt,
+          draftCampaignId: receipt.campaignId,
           error: "",
           message: "Snapshot preview · not saved",
           stopped: false,
@@ -728,6 +751,7 @@ export function GiveawayPage({
       if (!valid()) return;
       update({
         ...draft,
+        draftCampaignId: pending?.campaignId ?? campaign?.id ?? null,
         pending:
           pending && giveawayUncertain(e)
             ? { kind: "prepare", value: pending }
@@ -743,26 +767,30 @@ export function GiveawayPage({
     }
   }
   async function confirm() {
+    const targetPreview =
+      activePreview ??
+      (draft.pending?.kind === "confirm" ? draft.pending.value.preview : null);
     if (
       flight.current ||
       !valid() ||
-      !draft.preview ||
+      !targetPreview ||
       (!draft.pending && !canConfirm)
     )
       return;
     if (draft.pending?.kind === "prepare") return;
     const grant =
-      draft.preview.kind === "revision" ? "giveawayRevise" : "giveawayFinalize";
+      targetPreview.kind === "revision" ? "giveawayRevise" : "giveawayFinalize";
     if (!session.permissions?.includes(grant)) return;
     flight.current = true;
     setBusy(true);
     const pending =
       draft.pending?.kind === "confirm"
         ? draft.pending.value
-        : api.freezeConfirmation(draft.preview);
+        : api.freezeConfirmation(targetPreview);
     update({
       ...draft,
       pending: { kind: "confirm", value: pending },
+      draftCampaignId: pending.campaignId,
       error: "",
       message: "",
     });
@@ -773,6 +801,7 @@ export function GiveawayPage({
         ...emptyDraft,
         savedId: saved.id,
         savedCampaignId: saved.campaignId,
+        draftCampaignId: saved.campaignId,
         message: `Snapshot ${saved.number} saved. This is the recorded receipt; current readiness is shown separately.`,
       });
       if (mounted.current) {
@@ -792,6 +821,7 @@ export function GiveawayPage({
       if (!valid()) return;
       update({
         ...draft,
+        draftCampaignId: pending.campaignId,
         pending: giveawayUncertain(e)
           ? { kind: "confirm", value: pending }
           : null,
@@ -807,9 +837,8 @@ export function GiveawayPage({
   }
   const confirmView =
     confirming &&
-    !!draft.preview &&
-    !campaign?.archivedAt &&
-    draft.preview.campaignId === campaign?.id;
+    !!activePreview &&
+    !campaign?.archivedAt;
   const isArchived = !!campaign?.archivedAt;
   return (
     <div className="wr-giveaway-page">
@@ -836,7 +865,8 @@ export function GiveawayPage({
             onChange={(nextId) => {
               const target = campaigns.find((c) => c.id === nextId);
               if (!draft.pending) update({ ...emptyDraft });
-              if (target?.archivedAt) setMode("results");
+              setMode(target?.archivedAt ? "results" : "finalize");
+              setStep("reviews");
               router.push(
                 `/admin/leaderboards/finalize?${new URLSearchParams({
                   campaignId: nextId,
@@ -865,11 +895,13 @@ export function GiveawayPage({
           Finalization is disabled because a newer campaign was started.
         </Notice>
       )}
-      {draft.message && <Notice role="status">{draft.message}</Notice>}
-      {draft.error && (
+      {activeDraftMessage && (
+        <Notice role="status">{activeDraftMessage}</Notice>
+      )}
+      {activeDraftError && (
         <div ref={errorRef} tabIndex={-1}>
           <Notice tone="danger" role="alert">
-            {draft.error}
+            {activeDraftError}
           </Notice>
         </div>
       )}
@@ -901,7 +933,7 @@ export function GiveawayPage({
           )}
         </Notice>
       )}
-      {confirming && !draft.preview && !draft.pending && (
+      {confirming && !activePreview && !draft.pending && (
         <Notice>
           There is no reviewed change to confirm.{" "}
           <Link href={"/admin/leaderboards/finalize" + suffix}>
@@ -917,9 +949,9 @@ export function GiveawayPage({
             : mode;
         const activeStep: WizardStepId = confirmView ? "confirm" : step;
         const justSaved =
-          !draft.preview &&
-          !!draft.savedId &&
-          /^Snapshot \d+ saved\./.test(draft.message);
+          !activePreview &&
+          !!activeSavedId &&
+          /^Snapshot \d+ saved\./.test(activeDraftMessage);
         const serverChecks =
           result.data?.projection?.checks.filter(
             (c) => c.name !== "phone_census",
@@ -936,9 +968,9 @@ export function GiveawayPage({
           phoneCheck.checked === null;
         const hasResults = !!(
           campaign?.latestSnapshotId ||
-          draft.savedId ||
+          activeSavedId ||
           result.data?.projection?.latestStoredResultId ||
-          draft.reconciliationId
+          activeReconciliationId
         );
         const canShowWorkspace = !!(campaign || (ready && result.data?.projection));
         if (!canShowWorkspace) return null;
@@ -997,7 +1029,7 @@ export function GiveawayPage({
                       : "Finalization blocked. Resolve the reported readiness blockers before preparing a result."}
                   </Notice>
                 )}
-                {confirmView && draft.preview && (
+                {confirmView && activePreview && (
                   <Notice>
                     Snapshot preview · not saved. Preparation recorded
                     reconciliation; confirmation saves the frozen result.
@@ -1010,13 +1042,13 @@ export function GiveawayPage({
                     projection={result.data.projection}
                     canPrepare={ready.canPrepare}
                     confirmView={confirmView}
-                    hasPreview={!!draft.preview}
+                    hasPreview={!!activePreview}
                     hasSavedSnapshot={!!campaign?.latestSnapshotId}
                     justSaved={justSaved}
                     activeStep={activeStep}
                     onSelectStep={(next) => {
                       if (confirmView) return;
-                      if (next === "confirm" && draft.preview) {
+                      if (next === "confirm" && activePreview) {
                         router.push("/admin/leaderboards/finalize/confirm" + suffix);
                         return;
                       }
@@ -1092,7 +1124,7 @@ export function GiveawayPage({
                     aria-labelledby="tab-step-prepare"
                     className="wr-wizard-step-panel"
                   >
-                    {ready && !ready.canPrepare && !draft.preview && (
+                    {ready && !ready.canPrepare && !activePreview && (
                       <Notice tone="warning">
                         Preparation unlocks after Steps 1 and 2 clear all
                         blockers.{" "}
@@ -1115,7 +1147,7 @@ export function GiveawayPage({
                         )}
                       </Notice>
                     )}
-                    {draft.stopped && !draft.pending && (
+                    {activeDraftStopped && !draft.pending && (
                       <Sheet title="Refresh checks required">
                         <p>
                           Check states changed before preparation finished.
@@ -1126,7 +1158,7 @@ export function GiveawayPage({
                         </Button>
                       </Sheet>
                     )}
-                    {!draft.preview && ready && !draft.stopped && (
+                    {!activePreview && ready && !activeDraftStopped && (
                       <Sheet
                         title={
                           campaign.latestSnapshotId
@@ -1200,7 +1232,7 @@ export function GiveawayPage({
                         )}
                       </Sheet>
                     )}
-                    {draft.preview && (
+                    {activePreview && (
                       <>
                         <Sheet
                           title="Prepared preview summary"
@@ -1212,17 +1244,17 @@ export function GiveawayPage({
                         >
                           <GiveawayReadState {...previewRead} />
                           <SnapshotKpis
-                            totals={draft.preview.totals}
-                            customers={draft.preview.customers}
+                            totals={activePreview.totals}
+                            customers={activePreview.customers}
                           />
                           <p className="wr-sub">
                             <b>
-                              {draft.preview.kind === "revision"
+                              {activePreview.kind === "revision"
                                 ? "Revision reason"
                                 : "Reconciliation reason"}
                               :
                             </b>{" "}
-                            {draft.preview.reason}
+                            {activePreview.reason}
                           </p>
                         </Sheet>
                         <Sheet
@@ -1240,19 +1272,22 @@ export function GiveawayPage({
                             </p>
                             <CategoryField
                               value={category}
-                              onChange={(value) =>
+                              onChange={(value) => {
+                                const q = new URLSearchParams({
+                                  campaignId: campaign.id,
+                                  ...(value ? { category: value } : {}),
+                                }).toString();
                                 router.push(
-                                  "/admin/leaderboards/finalize" +
-                                    (value ? `?category=${value}` : ""),
-                                )
-                              }
+                                  `/admin/leaderboards/finalize?${q}`,
+                                );
+                              }}
                             />
                           </div>
                           <FrozenRanking
-                            key={draft.preview.id + category}
-                            campaignId={draft.preview.campaignId}
+                            key={activePreview.id + category}
+                            campaignId={activePreview.campaignId}
                             collection="previews"
-                            id={draft.preview.id}
+                            id={activePreview.id}
                             category={category}
                             featured
                           />
@@ -1268,7 +1303,7 @@ export function GiveawayPage({
                         >
                           Back: Phone census &amp; checks
                         </Button>
-                        {draft.preview && (
+                        {activePreview && (
                           <Button
                             variant="ghost"
                             disabled={locked}
@@ -1287,7 +1322,7 @@ export function GiveawayPage({
                           </Button>
                         )}
                       </div>
-                      {draft.preview && (
+                      {activePreview && (
                         <Button
                           variant="primary"
                           disabled={locked}
@@ -1311,7 +1346,7 @@ export function GiveawayPage({
                     aria-labelledby="tab-step-confirm"
                     className="wr-wizard-step-panel"
                   >
-                    {confirmView && draft.preview ? (
+                    {confirmView && activePreview ? (
                       <>
                         <Sheet
                           title="Review & confirm summary"
@@ -1363,33 +1398,33 @@ export function GiveawayPage({
                             snapshots are never overwritten.
                           </p>
                           <SnapshotKpis
-                            totals={draft.preview.totals}
-                            customers={draft.preview.customers}
+                            totals={activePreview.totals}
+                            customers={activePreview.customers}
                           />
                           <KeyValueList
                             items={[
                               {
                                 label:
-                                  draft.preview.kind === "revision"
+                                  activePreview.kind === "revision"
                                     ? "Revision reason"
                                     : "Reconciliation reason",
-                                value: draft.preview.reason,
+                                value: activePreview.reason,
                               },
                               {
                                 label: "Prepared by",
-                                value: `${draft.preview.createdBy.name} / ${draft.preview.createdBy.code}`,
+                                value: `${activePreview.createdBy.name} / ${activePreview.createdBy.code}`,
                               },
                               {
                                 label: "Prepared at",
-                                value: adminTime(draft.preview.preparedAt),
+                                value: adminTime(activePreview.preparedAt),
                               },
                               {
                                 label: "Preview expires",
-                                value: draft.preview.expiresAt,
+                                value: activePreview.expiresAt,
                               },
                               {
                                 label: "Preview ID",
-                                value: draft.preview.id,
+                                value: activePreview.id,
                                 mono: true,
                               },
                             ]}
@@ -1423,11 +1458,11 @@ export function GiveawayPage({
                                 variant={dataAccepted ? "secondary" : "primary"}
                                 aria-pressed={dataAccepted}
                                 disabled={
-                                  locked || !canConfirm || draft.stopped
+                                  locked || !canConfirm || activeDraftStopped
                                 }
                                 onClick={() =>
                                   setAcceptedPreviewId(
-                                    dataAccepted ? null : draft.preview!.id,
+                                    dataAccepted ? null : activePreview.id,
                                   )
                                 }
                               >
@@ -1440,7 +1475,7 @@ export function GiveawayPage({
                                   locked ||
                                   !canConfirm ||
                                   !dataAccepted ||
-                                  draft.stopped
+                                  activeDraftStopped
                                 }
                                 onClick={() => void confirm()}
                               >
@@ -1489,19 +1524,24 @@ export function GiveawayPage({
                             </p>
                             <CategoryField
                               value={category}
-                              onChange={(value) =>
+                              onChange={(value) => {
+                                const q = new URLSearchParams({
+                                  ...(campaign?.id
+                                    ? { campaignId: campaign.id }
+                                    : {}),
+                                  ...(value ? { category: value } : {}),
+                                }).toString();
                                 router.push(
-                                  "/admin/leaderboards/finalize/confirm" +
-                                    (value ? `?category=${value}` : ""),
-                                )
-                              }
+                                  `/admin/leaderboards/finalize/confirm${q ? `?${q}` : ""}`,
+                                );
+                              }}
                             />
                           </div>
                           <FrozenRanking
-                            key={draft.preview.id + category}
-                            campaignId={draft.preview.campaignId}
+                            key={activePreview.id + category}
+                            campaignId={activePreview.campaignId}
                             collection="previews"
-                            id={draft.preview.id}
+                            id={activePreview.id}
                             category={category}
                             featured
                           />
@@ -1581,8 +1621,8 @@ export function GiveawayPage({
                               )}
                               {session.permissions?.includes("sales") && (
                                 <StoredChecks
-                                  campaignId={draft.preview.campaignId}
-                                  id={draft.preview.reconciliationId}
+                                  campaignId={activePreview.campaignId}
+                                  id={activePreview.reconciliationId}
                                 />
                               )}
                             </div>
@@ -1595,20 +1635,20 @@ export function GiveawayPage({
                               className="wr-audit-trail-panel"
                             >
                               <ExcludedValues
-                                exclusions={draft.preview.exclusions}
+                                exclusions={activePreview.exclusions}
                               />
                               <CustomerChanges
-                                key={draft.preview.id}
-                                campaignId={draft.preview.campaignId}
+                                key={activePreview.id}
+                                campaignId={activePreview.campaignId}
                                 collection="previews"
-                                id={draft.preview.id}
+                                id={activePreview.id}
                               />
                               {session.permissions?.includes("sales") && (
                                 <PurchaseChanges
-                                  key={draft.preview.id}
-                                  campaignId={draft.preview.campaignId}
+                                  key={activePreview.id}
+                                  campaignId={activePreview.campaignId}
                                   collection="previews"
-                                  id={draft.preview.id}
+                                  id={activePreview.id}
                                   audit={
                                     !!session.permissions?.includes("audit")
                                   }
@@ -1624,14 +1664,14 @@ export function GiveawayPage({
                               className="wr-audit-trail-panel"
                             >
                               <Sheet title="Frozen campaign timing and evidence">
-                                <TimingFacts timing={draft.preview.timing} />
-                                <EvidenceFacts value={draft.preview} />
+                                <TimingFacts timing={activePreview.timing} />
+                                <EvidenceFacts value={activePreview} />
                               </Sheet>
                             </div>
                           )}
                         </section>
                       </>
-                    ) : draft.preview ? (
+                    ) : activePreview ? (
                       <Sheet title="Prepared preview">
                         <p>
                           A frozen preview is ready in this signed-in session.
@@ -1686,14 +1726,13 @@ export function GiveawayPage({
                 <CertifiedResultsWorkspace
                   campaign={campaign}
                   session={session}
-                  selectedId={
-                    draft.savedCampaignId === campaign.id ? draft.savedId : null
-                  }
+                  selectedId={activeSavedId}
                   onSelect={(id) =>
                     update({
                       ...draft,
                       savedId: id,
                       savedCampaignId: campaign.id,
+                      draftCampaignId: campaign.id,
                     })
                   }
                   onGoFinalize={() => {
