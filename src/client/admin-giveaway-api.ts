@@ -89,6 +89,13 @@ export class AdminGiveawayApi {
       z.strictObject({ campaign: campaignSchema.nullable() }),
     );
   }
+
+  campaigns() {
+    return this.read(
+      "giveaway/campaigns",
+      z.strictObject({ campaigns: z.array(campaignSchema) }),
+    );
+  }
   async readiness(campaignId: string) {
     const r = await this.read(
       `${this.root(campaignId)}/readiness`,
@@ -325,6 +332,8 @@ export function giveawayMessage(e: unknown) {
       "A snapshot has already been saved. Refresh and review the saved result.",
     snapshot_missing:
       "No saved snapshot is available to revise. Refresh the current campaign.",
+    campaign_archived:
+      "This campaign is archived because a newer campaign was started.",
     currency_mismatch:
       "The ranking contains mixed currencies and cannot be displayed or finalized. Contact support.",
     aggregate_overflow:

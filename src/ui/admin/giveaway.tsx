@@ -63,6 +63,7 @@ type Draft = {
   message: string;
   stopped: boolean;
   savedId: string | null;
+  savedCampaignId: string | null;
   reconciliationId: string | null;
 };
 const emptyDraft: Draft = {
@@ -73,6 +74,7 @@ const emptyDraft: Draft = {
   message: "",
   stopped: false,
   savedId: null,
+  savedCampaignId: null,
   reconciliationId: null,
 };
 export function LeaderboardsPortal({
@@ -146,6 +148,8 @@ const blockerCopy: Record<string, string> = {
     "A current complete phone check is required. Missing or stale phone evidence blocks finalization.",
   phone_exclusion_pending:
     "An unavailable-phone proposal is awaiting a decision.",
+  campaign_archived:
+    "This campaign is archived because a newer campaign was started.",
 };
 type WorkspaceMode = "finalize" | "results";
 type WizardStepId = "reviews" | "phones" | "prepare" | "confirm";
@@ -534,7 +538,7 @@ export function GiveawayPage({
     search = useSearchParams();
   const categoryResult = categorySchema.safeParse(search.get("category")),
     category = categoryResult.success ? categoryResult.data : undefined;
-  const suffix = category ? `?category=${category}` : "";
+  const requestedCampaignId = search.get("campaignId") ?? undefined;
   const [draft, setDraft] = useState<Draft>(
     () =>
       (store.lists.get("giveaway:draft") as Draft | undefined) ?? {
@@ -572,18 +576,37 @@ export function GiveawayPage({
     if (mounted.current) setDraft(value);
   }
   const load = useCallback(async () => {
-    const { campaign } = await api.campaign();
+    const { campaigns } = await api.campaigns();
+    const campaign =
+      (requestedCampaignId
+        ? campaigns.find((c) => c.id === requestedCampaignId)
+        : undefined) ??
+      campaigns.find((c) => !c.archivedAt) ??
+      campaigns[0] ??
+      null;
     const projection = campaign
       ? await checklistApi.checklist(campaign.id)
       : null;
-    return { campaign, ready: projection?.readiness ?? null, projection };
-  }, [api, checklistApi]);
+    return {
+      campaigns,
+      campaign,
+      ready: projection?.readiness ?? null,
+      projection,
+    };
+  }, [api, checklistApi, requestedCampaignId]);
   const result = useGiveawayRead(
-      `giveaway:current:${checklistMutation.serial}`,
+      `giveaway:current:${requestedCampaignId ?? "active"}:${checklistMutation.serial}`,
       load,
     ),
+    campaigns = result.data?.campaigns ?? [],
     ready = result.data?.ready ?? null,
     campaign = ready?.campaign ?? result.data?.campaign ?? null;
+  const suffixParams = new URLSearchParams();
+  if (campaign?.id) suffixParams.set("campaignId", campaign.id);
+  else if (requestedCampaignId)
+    suffixParams.set("campaignId", requestedCampaignId);
+  if (category) suffixParams.set("category", category);
+  const suffix = suffixParams.toString() ? `?${suffixParams.toString()}` : "";
   const previewLoad = useCallback(
     async () =>
       draft.preview
@@ -672,6 +695,7 @@ export function GiveawayPage({
           message:
             "Reconciliation recorded. The saved result is unchanged; no new snapshot was created.",
           savedId: receipt.currentSnapshotId,
+          savedCampaignId: campaign!.id,
           reconciliationId: receipt.reconciliationId,
         });
         if (mounted.current) {
@@ -679,6 +703,7 @@ export function GiveawayPage({
           result.reload();
           router.push(
             `/admin/leaderboards/finalize/audit?${new URLSearchParams({
+              campaignId: campaign!.id,
               snapshotId: receipt.currentSnapshotId,
               reconciliationId: receipt.reconciliationId,
             }).toString()}`,
@@ -747,6 +772,7 @@ export function GiveawayPage({
       update({
         ...emptyDraft,
         savedId: saved.id,
+        savedCampaignId: saved.campaignId,
         message: `Snapshot ${saved.number} saved. This is the recorded receipt; current readiness is shown separately.`,
       });
       if (mounted.current) {
@@ -756,6 +782,7 @@ export function GiveawayPage({
         result.reload();
         router.push(
           `/admin/leaderboards/finalize?${new URLSearchParams({
+            campaignId: saved.campaignId,
             tab: "results",
             ...(category ? { category } : {}),
           }).toString()}`,
@@ -778,13 +805,22 @@ export function GiveawayPage({
       if (mounted.current) setBusy(false);
     }
   }
-  const confirmView = confirming && !!draft.preview;
+  const confirmView =
+    confirming &&
+    !!draft.preview &&
+    !campaign?.archivedAt &&
+    draft.preview.campaignId === campaign?.id;
+  const isArchived = !!campaign?.archivedAt;
   return (
     <div className="wr-giveaway-page">
       <PageHead
         title="Finalize leaderboard"
         eyebrow="Leaderboards / Giveaway"
-        subtitle="Save a dated result for manual prize distribution."
+        subtitle={
+          campaign
+            ? `${campaign.name} · ${isArchived ? "Archived campaign (read-only certified winners & audit)." : "Save a dated result for manual prize distribution."}`
+            : "Save a dated result for manual prize distribution."
+        }
         back={{
           href: "/admin/leaderboards" + suffix,
           label: "Back to leaderboards",
@@ -792,6 +828,43 @@ export function GiveawayPage({
       />
       <ChecklistPending />
       <GiveawayReadState {...result} />
+      {campaigns.length > 1 && campaign && (
+        <div className="wr-giveaway-toolbar">
+          <SelectField
+            label="Campaign"
+            value={campaign.id}
+            onChange={(nextId) => {
+              const target = campaigns.find((c) => c.id === nextId);
+              if (!draft.pending) update({ ...emptyDraft });
+              if (target?.archivedAt) setMode("results");
+              router.push(
+                `/admin/leaderboards/finalize?${new URLSearchParams({
+                  campaignId: nextId,
+                  ...(target?.archivedAt ? { tab: "results" } : {}),
+                  ...(category ? { category } : {}),
+                }).toString()}`,
+              );
+            }}
+          >
+            {campaigns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}{" "}
+                {c.archivedAt
+                  ? "(Archived)"
+                  : c.latestSnapshotId
+                    ? "(Finalized)"
+                    : "(Active)"}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      )}
+      {isArchived && campaign && (
+        <Notice tone="info">
+          Viewing archived campaign <strong>{campaign.name}</strong>.
+          Finalization is disabled because a newer campaign was started.
+        </Notice>
+      )}
       {draft.message && <Notice role="status">{draft.message}</Notice>}
       {draft.error && (
         <div ref={errorRef} tabIndex={-1}>
@@ -837,7 +910,11 @@ export function GiveawayPage({
         </Notice>
       )}
       {(() => {
-        const activeMode: WorkspaceMode = confirmView ? "finalize" : mode;
+        const activeMode: WorkspaceMode = isArchived
+          ? "results"
+          : confirmView
+            ? "finalize"
+            : mode;
         const activeStep: WizardStepId = confirmView ? "confirm" : step;
         const justSaved =
           !draft.preview &&
@@ -873,18 +950,20 @@ export function GiveawayPage({
               className="wr-workspace-tabs"
               onKeyDown={handleTabListKeyDown}
             >
-              <button
-                type="button"
-                role="tab"
-                id="tab-mode-finalize"
-                aria-selected={activeMode === "finalize"}
-                aria-controls="panel-mode-finalize"
-                tabIndex={activeMode === "finalize" ? 0 : -1}
-                className="wr-workspace-tab"
-                onClick={() => setMode("finalize")}
-              >
-                <span>Finalize campaign</span>
-              </button>
+              {!isArchived && (
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-mode-finalize"
+                  aria-selected={activeMode === "finalize"}
+                  aria-controls="panel-mode-finalize"
+                  tabIndex={activeMode === "finalize" ? 0 : -1}
+                  className="wr-workspace-tab"
+                  onClick={() => setMode("finalize")}
+                >
+                  <span>Finalize campaign</span>
+                </button>
+              )}
               <button
                 type="button"
                 role="tab"
@@ -1606,9 +1685,19 @@ export function GiveawayPage({
               >
                 <CertifiedResultsWorkspace
                   campaign={campaign}
-                  selectedId={draft.savedId}
-                  onSelect={(id) => update({ ...draft, savedId: id })}
+                  session={session}
+                  selectedId={
+                    draft.savedCampaignId === campaign.id ? draft.savedId : null
+                  }
+                  onSelect={(id) =>
+                    update({
+                      ...draft,
+                      savedId: id,
+                      savedCampaignId: campaign.id,
+                    })
+                  }
                   onGoFinalize={() => {
+                    if (isArchived) return;
                     setMode("finalize");
                     setStep("reviews");
                   }}
@@ -1738,11 +1827,13 @@ function History({
 }
 function CertifiedResultsWorkspace({
   campaign,
+  session,
   selectedId,
   onSelect,
   onGoFinalize,
 }: {
   campaign: Campaign;
+  session: AdminSession;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onGoFinalize: () => void;
@@ -1763,9 +1854,15 @@ function CertifiedResultsWorkspace({
   const snapshot = snapshotResult.data;
   const c = categorySchema.safeParse(search.get("category")),
     category = c.success ? c.data : undefined;
-  const auditHref = activeSnapshotId
-    ? `/admin/leaderboards/finalize/audit?snapshotId=${activeSnapshotId}`
-    : "/admin/leaderboards/finalize/audit";
+  const auditHref = `/admin/leaderboards/finalize/audit?${new URLSearchParams({
+    ...(campaign.archivedAt ? { campaignId: campaign.id } : {}),
+    ...(activeSnapshotId ? { snapshotId: activeSnapshotId } : {}),
+  }).toString()}`;
+  const canStartNewCampaign =
+    !campaign.archivedAt &&
+    !!campaign.latestSnapshotId &&
+    !!session.role?.isOwner &&
+    !!session.permissions?.includes("settings");
 
   return (
     <div className="wr-giveaway-saved">
@@ -1818,18 +1915,29 @@ function CertifiedResultsWorkspace({
                   <p className="wr-help">
                     Customer rankings certified for revision {snapshot.number}.
                   </p>
-                  <CategoryField
-                    value={category}
-                    onChange={(value) =>
-                      router.push(
-                        "/admin/leaderboards/finalize?" +
-                          new URLSearchParams({
-                            tab: "results",
-                            ...(value ? { category: value } : {}),
-                          }).toString(),
-                      )
-                    }
-                  />
+                  <div className="wr-row">
+                    <CategoryField
+                      value={category}
+                      onChange={(value) =>
+                        router.push(
+                          "/admin/leaderboards/finalize?" +
+                            new URLSearchParams({
+                              campaignId: campaign.id,
+                              tab: "results",
+                              ...(value ? { category: value } : {}),
+                            }).toString(),
+                        )
+                      }
+                    />
+                    {canStartNewCampaign && (
+                      <Link
+                        className="wr-btn wr-btn-primary"
+                        href="/admin/settings/giveaway?mode=new"
+                      >
+                        Start new campaign
+                      </Link>
+                    )}
+                  </div>
                 </div>
                 <FrozenRanking
                   key={activeSnapshotId + category}

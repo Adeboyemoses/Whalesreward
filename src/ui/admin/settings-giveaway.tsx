@@ -1,11 +1,12 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Settings } from "@/shared/contracts/settings";
 import { timingReviewSchema } from "@/shared/contracts/settings";
 import type { AdminSession } from "@/client/admin-session";
 import { AdminError } from "@/client/admin-api";
+import { adminTime } from "@/client/admin-display";
 import {
   AdminSettingsApi,
   settingsMessage,
@@ -75,6 +76,8 @@ type Draft = Values & {
   // waiting on `wallClockToInstant`, which can only resolve once both parts
   // are present. The ISO fields are derived from this and re-derived
   // whenever the timezone changes.
+  mode: "create" | "edit";
+  name: string;
   wall: Record<WallClockKey, WallParts>;
   reason: string;
   review: TimingReview | null;
@@ -82,6 +85,48 @@ type Draft = Values & {
   error: string;
   stale: boolean;
 };
+
+function defaultCampaignName(settings: Settings): string {
+  const nextNumber =
+    settings.archivedCampaigns.length + (settings.campaign ? 2 : 1);
+  return nextNumber === 1
+    ? `${settings.station.name} campaign`
+    : `${settings.station.name} · Campaign ${nextNumber}`;
+}
+
+function buildGiveawayDraft(settings: Settings, rolloverNew: boolean): Draft {
+  const freshRollover = rolloverNew && !!settings.campaign?.latestSnapshotId;
+  const sourceTiming = freshRollover ? undefined : settings.campaign?.timing;
+  const timezone =
+    settings.campaign?.timing.timezone ??
+    settings.station.timezone ??
+    "Africa/Lagos";
+  const wallFor = (value: string | null | undefined): WallParts =>
+    instantToWallClock(value, timezone) ?? { date: "", time: "" };
+  return {
+    mode: !settings.campaign || freshRollover ? "create" : "edit",
+    name:
+      !settings.campaign || freshRollover
+        ? defaultCampaignName(settings)
+        : settings.campaign.name,
+    launchAt: sourceTiming?.launchAt ?? "",
+    purchaseStart: sourceTiming?.purchaseStart ?? "",
+    purchaseCutoff: sourceTiming?.purchaseCutoff ?? "",
+    timezone,
+    graceHours: sourceTiming?.graceHours?.toString() ?? "",
+    wall: {
+      launchAt: wallFor(sourceTiming?.launchAt),
+      purchaseStart: wallFor(sourceTiming?.purchaseStart),
+      purchaseCutoff: wallFor(sourceTiming?.purchaseCutoff),
+    },
+    reason: "",
+    review: null,
+    pending: null,
+    error: "",
+    stale: false,
+  };
+}
+
 export function GiveawayEditor({
   settings,
   session,
@@ -96,32 +141,19 @@ export function GiveawayEditor({
   onSaved: (message: string) => void;
 }) {
   const { store, epoch } = useAdminSession(),
-    router = useRouter();
-  const [draft, setDraft] = useState<Draft>(() => {
+    router = useRouter(),
+    search = useSearchParams();
+  const modeNew = search.get("mode") === "new";
+  const rolloverCreate = modeNew && !!settings.campaign?.latestSnapshotId;
+  const expectedMode: "create" | "edit" =
+    !settings.campaign || rolloverCreate ? "create" : "edit";
+  const [storedDraft, setDraft] = useState<Draft>(() => {
     const persisted = store.lists.get("settings:giveaway") as
       | Draft
       | undefined;
-    if (persisted) return persisted;
-    const timezone = settings.campaign?.timing.timezone ?? "Africa/Lagos";
-    const wallFor = (value: string | null | undefined): WallParts =>
-      instantToWallClock(value, timezone) ?? { date: "", time: "" };
-    return {
-      launchAt: settings.campaign?.timing.launchAt ?? "",
-      purchaseStart: settings.campaign?.timing.purchaseStart ?? "",
-      purchaseCutoff: settings.campaign?.timing.purchaseCutoff ?? "",
-      timezone,
-      graceHours: settings.campaign?.timing.graceHours?.toString() ?? "",
-      wall: {
-        launchAt: wallFor(settings.campaign?.timing.launchAt),
-        purchaseStart: wallFor(settings.campaign?.timing.purchaseStart),
-        purchaseCutoff: wallFor(settings.campaign?.timing.purchaseCutoff),
-      },
-      reason: "",
-      review: null,
-      pending: null,
-      error: "",
-      stale: false,
-    };
+    if (persisted && (confirming || persisted.mode === expectedMode))
+      return persisted;
+    return buildGiveawayDraft(settings, rolloverCreate);
   });
   const [busy, setBusy] = useState(false),
     flight = useRef(false),
@@ -132,16 +164,29 @@ export function GiveawayEditor({
       alive.current = false;
     };
   }, []);
+  const draft =
+    !confirming && !storedDraft.pending && storedDraft.mode !== expectedMode
+      ? buildGiveawayDraft(settings, rolloverCreate)
+      : storedDraft;
   const valid = () => store.getSnapshot().epoch === epoch;
   function save(value: Draft) {
     if (!valid()) return;
     store.lists.set("settings:giveaway", value);
     if (alive.current) setDraft(value);
   }
+  const creating =
+    expectedMode === "create" ||
+    (confirming &&
+      (draft.review?.proposal.kind === "create" ||
+        draft.pending?.body.kind === "create"));
+  const canStartNew =
+    !!session.role?.isOwner &&
+    !!settings.timingPolicyVersion &&
+    !!settings.campaign?.latestSnapshotId;
   const allowed =
     !!session.role?.isOwner &&
     !!settings.timingPolicyVersion &&
-    !settings.timingLocked;
+    (creating || !settings.timingLocked);
   const proposal = timingReviewSchema.safeParse({
     ...Object.fromEntries(
       fields.map(([key]) => [
@@ -151,23 +196,32 @@ export function GiveawayEditor({
     ),
     reason: draft.reason,
     expectedVersion: settings.version,
-    ...(settings.campaign
+    ...(creating
       ? {
-          kind: "update",
-          campaignId: settings.campaign.id,
-          expectedCampaignVersion: settings.campaign.version,
+          kind: "create",
+          campaignId: null,
+          expectedCampaignVersion: null,
+          ...(draft.name.trim() ? { name: draft.name.trim() } : {}),
         }
-      : { kind: "create", campaignId: null, expectedCampaignVersion: null }),
+      : {
+          kind: "update",
+          campaignId: settings.campaign!.id,
+          expectedCampaignVersion: settings.campaign!.version,
+        }),
   });
+  const nameValid = !creating || draft.name.trim().length > 0;
   const inputValid =
     proposal.success &&
+    nameValid &&
     /^[0-9]+$/.test(draft.graceHours) &&
     Number.isSafeInteger(Number(draft.graceHours));
   function cancel(edit = false) {
     if (draft.pending) return;
     if (edit) {
       save({ ...draft, review: null, error: "" });
-      router.push("/admin/settings/giveaway");
+      router.push(
+        `/admin/settings/giveaway${creating && settings.campaign ? "?mode=new" : ""}`,
+      );
     } else {
       store.lists.delete("settings:giveaway");
       router.push("/admin/settings");
@@ -196,7 +250,10 @@ export function GiveawayEditor({
         const review = await api.reviewTiming(proposal.data);
         if (!valid()) return;
         save({ ...draft, review, error: "", stale: false });
-        if (alive.current) router.push("/admin/settings/giveaway/confirm");
+        if (alive.current)
+          router.push(
+            `/admin/settings/giveaway/confirm${creating && settings.campaign ? "?mode=new" : ""}`,
+          );
       }
     } catch (e) {
       if (!valid()) return;
@@ -240,19 +297,20 @@ export function GiveawayEditor({
     },
   ];
   return (
-    <div className="wr-two-col wr-settings-editor">
-      <Sheet
-        title={confirming ? "Confirm settings change" : "Campaign dates"}
-        badge={
-          <span className="wr-pill wr-sm">
-            {confirming
-              ? "Not saved yet"
-              : settings.campaign
-                ? "Edit campaign"
-                : "Create campaign"}
-          </span>
-        }
-      >
+    <>
+      <div className="wr-two-col wr-settings-editor">
+        <Sheet
+          title={confirming ? "Confirm settings change" : creating ? "Start new campaign" : "Campaign dates"}
+          badge={
+            <span className="wr-pill wr-sm">
+              {confirming
+                ? "Not saved yet"
+                : creating
+                  ? "Create campaign"
+                  : "Edit campaign"}
+            </span>
+          }
+        >
         {draft.error && (
           <Notice role="alert" tone="danger">
             {draft.error}
@@ -276,14 +334,35 @@ export function GiveawayEditor({
             <KeyValueList
               items={
                 settings.campaign
-                  ? timingRows(settings.campaign.timing)
+                  ? [
+                      { label: "Campaign name", value: settings.campaign.name },
+                      ...timingRows(settings.campaign.timing),
+                    ]
                   : fields.map(([, label]) => ({ label, value: "Not set" }))
               }
             />
+            {canStartNew && (
+              <div className="wr-row wr-settings-inline-action">
+                <Link
+                  className="wr-btn wr-btn-primary"
+                  href="/admin/settings/giveaway?mode=new"
+                >
+                  Start new campaign
+                </Link>
+              </div>
+            )}
           </>
         ) : confirming ? (
           review ? (
             <>
+              {review.proposal.kind === "create" && review.before.campaign && (
+                <Notice tone="info">
+                  Confirming starts{" "}
+                  <strong>{review.after.campaign!.name}</strong> and
+                  permanently archives{" "}
+                  <strong>{review.before.campaign.name}</strong> (read-only).
+                </Notice>
+              )}
               <div className="wr-settings-comparison">
                 <DataTable
                   caption="Previous and proposed values"
@@ -292,19 +371,36 @@ export function GiveawayEditor({
                     { key: "before", label: "Previous" },
                     { key: "after", label: "Proposed" },
                   ]}
-                  rows={timingRows(review.after.campaign!.timing).map(
-                    (row, index) => ({
-                      id: String(index),
+                  rows={[
+                    {
+                      id: "campaign-name",
                       cells: {
-                        setting: row.label,
-                        before: review.before.campaign
-                          ? timingRows(review.before.campaign.timing)[index]!
-                              .value
-                          : "Not set",
-                        after: row.value,
+                        setting: "Campaign name",
+                        before:
+                          review.proposal.kind === "create"
+                            ? "Not set"
+                            : (review.before.campaign?.name ?? "Not set"),
+                        after: review.after.campaign!.name,
                       },
-                    }),
-                  )}
+                    },
+                    ...timingRows(review.after.campaign!.timing).map(
+                      (row, index) => ({
+                        id: String(index),
+                        cells: {
+                          setting: row.label,
+                          before:
+                            review.proposal.kind === "create"
+                              ? "Not set"
+                              : review.before.campaign
+                                ? timingRows(review.before.campaign.timing)[
+                                    index
+                                  ]!.value
+                                : "Not set",
+                          after: row.value,
+                        },
+                      }),
+                    ),
+                  ]}
                 />
               </div>
               <KeyValueList
@@ -346,7 +442,7 @@ export function GiveawayEditor({
               </p>
               <Link
                 className="wr-btn wr-btn-secondary"
-                href="/admin/settings/giveaway"
+                href={`/admin/settings/giveaway${modeNew ? "?mode=new" : ""}`}
               >
                 Review giveaway changes
               </Link>
@@ -367,6 +463,35 @@ export function GiveawayEditor({
               void act(false);
             }}
           >
+            {creating && settings.campaign && (
+              <Notice tone="info">
+                Starting a new campaign archives{" "}
+                <strong>{settings.campaign.name}</strong> (read-only). Launch
+                and purchase start must be after{" "}
+                {campaignTime(
+                  settings.campaign.timing.purchaseCutoff,
+                  settings.campaign.timing.timezone,
+                )}
+                .
+              </Notice>
+            )}
+            {creating && (
+              <TextField
+                label="Campaign name"
+                value={draft.name}
+                maxLength={120}
+                disabled={busy || draft.stale}
+                helper="Shown across leaderboards, finalization, and campaign history."
+                onChange={(e) =>
+                  save({
+                    ...draft,
+                    name: e.target.value,
+                    review: null,
+                    error: "",
+                  })
+                }
+              />
+            )}
             <TimezoneCombobox
               label="Campaign timezone"
               value={draft.timezone}
@@ -512,5 +637,56 @@ export function GiveawayEditor({
         <p>Timing settings alone do not finalize a leaderboard.</p>
       </Sheet>
     </div>
+      {!confirming && settings.archivedCampaigns.length > 0 && (
+        <DataTable
+          caption="Past campaigns"
+          summary="Finalized campaigns archived when a newer campaign started"
+          columns={[
+            { key: "name", label: "Campaign" },
+            { key: "window", label: "Purchase window" },
+            { key: "archivedAt", label: "Archived" },
+            { key: "results", label: "Results" },
+          ]}
+          rows={settings.archivedCampaigns.map((archived) => ({
+            id: archived.id,
+            cells: {
+              name: (
+                <>
+                  <strong>{archived.name}</strong>
+                  <span className="wr-sub wr-mono">{archived.id}</span>
+                </>
+              ),
+              window: (
+                <>
+                  {campaignTime(
+                    archived.timing.purchaseStart,
+                    archived.timing.timezone,
+                  )}{" "}
+                  →{" "}
+                  {campaignTime(
+                    archived.timing.purchaseCutoff,
+                    archived.timing.timezone,
+                  )}
+                  <span className="wr-sub">{archived.timing.timezone}</span>
+                </>
+              ),
+              archivedAt: archived.archivedAt
+                ? adminTime(archived.archivedAt)
+                : "—",
+              results: session.permissions?.includes("leaderboards") ? (
+                <Link
+                  className="wr-btn wr-btn-secondary wr-btn-sm"
+                  href={`/admin/leaderboards/finalize?campaignId=${encodeURIComponent(archived.id)}&tab=results`}
+                >
+                  Certified winners
+                </Link>
+              ) : (
+                <span className="wr-sub">Archived · Read-only</span>
+              ),
+            },
+          }))}
+        />
+      )}
+    </>
   );
 }

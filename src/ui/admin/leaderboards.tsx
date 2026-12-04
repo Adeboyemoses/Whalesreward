@@ -24,22 +24,49 @@ export function LeaderboardsPage({ session }: { session: AdminSession }) {
     router = useRouter();
   const cat = categorySchema.safeParse(search.get("category")),
     category = cat.success ? cat.data : undefined;
+  const requestedCampaignId = search.get("campaignId") ?? undefined;
   const basis =
     search.get("basis") === "recorded_all_time"
       ? "recorded_all_time"
       : "campaign_qualifying";
-  const load = useCallback(() => api.campaign(), [api]);
-  const result = useGiveawayRead("campaign", load);
-  const change = (nextBasis: string, nextCategory?: Category) =>
+  const load = useCallback(() => api.campaigns(), [api]);
+  const result = useGiveawayRead("campaigns", load);
+  const campaigns = result.data?.campaigns ?? [];
+  const selectedCampaign =
+    (requestedCampaignId
+      ? campaigns.find((c) => c.id === requestedCampaignId)
+      : undefined) ??
+    campaigns.find((c) => !c.archivedAt) ??
+    campaigns[0] ??
+    null;
+  const change = (
+    nextBasis: string,
+    nextCategory?: Category,
+    nextCampaignId?: string,
+  ) => {
+    const cid =
+      nextBasis === "campaign_qualifying"
+        ? (nextCampaignId ?? selectedCampaign?.id)
+        : undefined;
     router.push(
-      `/admin/leaderboards?${new URLSearchParams({ basis: nextBasis, ...(nextCategory ? { category: nextCategory } : {}) })}`,
+      `/admin/leaderboards?${new URLSearchParams({
+        basis: nextBasis,
+        ...(cid ? { campaignId: cid } : {}),
+        ...(nextCategory ? { category: nextCategory } : {}),
+      })}`,
     );
+  };
   if (!session.permissions?.includes("leaderboards"))
     return (
       <Notice tone="danger" role="alert">
         Your current permissions do not allow leaderboard access.
       </Notice>
     );
+  const finalizeParams = new URLSearchParams({
+    ...(selectedCampaign ? { campaignId: selectedCampaign.id } : {}),
+    ...(selectedCampaign?.archivedAt ? { tab: "results" } : {}),
+    ...(category ? { category } : {}),
+  }).toString();
   return (
     <div className="wr-giveaway-page">
       <PageHead
@@ -57,22 +84,44 @@ export function LeaderboardsPage({ session }: { session: AdminSession }) {
           <option value="campaign_qualifying">Campaign qualifying spend</option>
           <option value="recorded_all_time">All-time recorded spend</option>
         </SelectField>
+        {basis === "campaign_qualifying" && campaigns.length > 0 && (
+          <SelectField
+            label="Campaign"
+            value={selectedCampaign?.id ?? ""}
+            onChange={(v) => change(basis, category, v)}
+          >
+            {campaigns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} {c.archivedAt ? "(Archived)" : "(Active)"}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <CategoryField value={category} onChange={(v) => change(basis, v)} />
       </div>
+      {basis === "campaign_qualifying" && selectedCampaign?.archivedAt && (
+        <Notice tone="info">
+          Viewing archived campaign <strong>{selectedCampaign.name}</strong>{" "}
+          (read-only).{" "}
+          <Link href={`/admin/leaderboards/finalize?${finalizeParams}`}>
+            View certified winners
+          </Link>
+        </Notice>
+      )}
       {!result.busy &&
         !result.error &&
-        (basis === "campaign_qualifying" && !result.data?.campaign ? (
+        (basis === "campaign_qualifying" && !selectedCampaign ? (
           <Notice tone="warning">
             <b>Not configured.</b> Giveaway campaign values are not configured.
             No qualifying rankings are available.
           </Notice>
         ) : (
           <LiveRanking
-            key={basis + ":" + category + ":" + result.data?.campaign?.id}
+            key={basis + ":" + category + ":" + selectedCampaign?.id}
             basis={basis}
             campaignId={
               basis === "campaign_qualifying"
-                ? result.data?.campaign?.id
+                ? selectedCampaign?.id
                 : undefined
             }
             category={category}
@@ -103,9 +152,11 @@ export function LeaderboardsPage({ session }: { session: AdminSession }) {
           {basis === "campaign_qualifying" && (
             <Link
               className="wr-btn wr-btn-secondary"
-              href={`/admin/leaderboards/finalize${category ? `?category=${category}` : ""}`}
+              href={`/admin/leaderboards/finalize${finalizeParams ? `?${finalizeParams}` : ""}`}
             >
-              Finalize leaderboard
+              {selectedCampaign?.archivedAt
+                ? "View certified winners"
+                : "Finalize leaderboard"}
             </Link>
           )}
           {session.permissions?.includes("settings") && (
