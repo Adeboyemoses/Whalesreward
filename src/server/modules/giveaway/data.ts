@@ -48,15 +48,29 @@ export async function campaignData(
     await db.query(
       `SELECT c.*,s.launch_at,s.purchase_start,s.purchase_cutoff,s.upload_deadline,s.grace_hours,s.timezone,s.timing_policy_version,
  (extract(epoch FROM s.launch_at)*1000000)::bigint::text launch_us,(extract(epoch FROM s.purchase_start)*1000000)::bigint::text start_us,(extract(epoch FROM s.purchase_cutoff)*1000000)::bigint::text cutoff_us,(extract(epoch FROM s.upload_deadline)*1000000)::bigint::text deadline_us,
+ to_char(c.archived_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') archived_text,
  to_char(s.launch_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') launch_text,to_char(s.purchase_start AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') start_text,to_char(s.purchase_cutoff AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') cutoff_text,to_char(s.upload_deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') deadline_text,
  rs.data_version::text data_version,clock_timestamp() now,
  clock_timestamp()>s.purchase_cutoff after_cutoff,clock_timestamp()>s.upload_deadline after_deadline
- FROM campaign c LEFT JOIN settings_version s ON s.id=c.current_timing_version_id AND s.campaign_id=c.id AND s.station_id=c.station_id JOIN station_reporting_state rs ON rs.station_id=c.station_id WHERE c.station_id=$1 AND ($2::uuid IS NULL OR c.id=$2) FOR UPDATE OF c`,
+ FROM campaign c LEFT JOIN settings_version s ON s.id=c.current_timing_version_id AND s.campaign_id=c.id AND s.station_id=c.station_id JOIN station_reporting_state rs ON rs.station_id=c.station_id WHERE c.station_id=$1 AND ($2::uuid IS NULL OR c.id=$2) ORDER BY (c.archived_at IS NULL) DESC,c.created_at DESC,c.id DESC LIMIT 1 FOR UPDATE OF c`,
       [stationId, id ?? null],
     )
   ).rows[0];
   if (id && !row) throw new AuthError("not_found", 404);
   return row ?? null;
+}
+export async function listCampaigns(db: pg.PoolClient, stationId: string) {
+  const rows = (
+    await db.query(
+      `SELECT c.*,s.launch_at,s.purchase_start,s.purchase_cutoff,s.upload_deadline,s.grace_hours,s.timezone,s.timing_policy_version,
+ to_char(c.archived_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') archived_text,
+ to_char(s.launch_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') launch_text,to_char(s.purchase_start AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') start_text,to_char(s.purchase_cutoff AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') cutoff_text,to_char(s.upload_deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') deadline_text,
+ rs.data_version::text data_version
+ FROM campaign c LEFT JOIN settings_version s ON s.id=c.current_timing_version_id AND s.campaign_id=c.id AND s.station_id=c.station_id JOIN station_reporting_state rs ON rs.station_id=c.station_id WHERE c.station_id=$1 ORDER BY (c.archived_at IS NULL) DESC,c.created_at DESC,c.id DESC`,
+      [stationId],
+    )
+  ).rows;
+  return rows.map((row) => campaignView(row));
 }
 export function campaignView(
   c: NonNullable<Awaited<ReturnType<typeof campaignData>>>,
@@ -83,6 +97,7 @@ export function campaignView(
       c.reconciled_data_version === null
         ? null
         : String(c.reconciled_data_version),
+    archivedAt: (c.archived_text as string | null) ?? instant(c.archived_at),
   };
 }
 export type Contribution = Pick<

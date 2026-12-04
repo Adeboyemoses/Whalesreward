@@ -68,5 +68,6 @@ export const blockerSchema = z.enum([
   "reconciliation_required",
   "phone_check_required",
   "phone_exclusion_pending",
+  "campaign_archived",
 ]);
 export type Blocker = z.infer<typeof blockerSchema>;

@@ -133,6 +133,7 @@ it("refuses a validly shaped manager receipt for a different campaign generation
     latestSnapshotId: null,
     reconciliationRequired: true,
     reconciledDataVersion: null,
+    archivedAt: null,
     timing: {
       launchAt: "2026-11-01T00:00:00Z",
       purchaseStart: "2026-11-02T00:00:00Z",
@@ -225,6 +226,7 @@ it("keeps an initial uncertain check retry authorized without revision discovery
     latestSnapshotId: other,
     reconciliationRequired: false,
     reconciledDataVersion: "3",
+    archivedAt: null,
     timing: {
       launchAt: "2026-11-01T00:00:00Z",
       purchaseStart: "2026-11-02T00:00:00Z",

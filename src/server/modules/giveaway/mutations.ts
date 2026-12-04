@@ -161,6 +161,7 @@ export async function prepareGiveaway(
       { ...p, campaignId },
       async () => {
         replayed = false;
+        if (c.archived_at) throw new AuthError("campaign_archived", 409);
         guard(c, p);
         if (p.kind === "initial" && c.latest_snapshot_id)
           throw new AuthError("snapshot_exists", 409);
@@ -386,6 +387,7 @@ export async function confirmGiveaway(
       { ...p, campaignId, previousSnapshotId: previousSnapshotId ?? null },
       async () => {
         replayed = false;
+        if (c.archived_at) throw new AuthError("campaign_archived", 409);
         if (
           previousSnapshotId &&
           !(

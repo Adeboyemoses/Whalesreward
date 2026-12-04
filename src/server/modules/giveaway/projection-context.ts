@@ -65,6 +65,11 @@ export async function projectionContext(
     [station.id],
   );
   const c = await campaignData(db, station.id, campaignId);
+  if (
+    c.archived_at &&
+    ["managers", "attendants", "phones", "incomplete-sources"].includes(action)
+  )
+    throw new AuthError("campaign_archived", 409);
   // A session can expire while this request waits for reporting/campaign locks.
   await requireAdminSession(db, token);
   const observed = (

@@ -11,6 +11,7 @@ import { AuthError } from "../auth/errors";
 import { authority } from "./data";
 import {
   readCampaign,
+  readCampaigns,
   readReadiness,
   prepareGiveaway,
   confirmGiveaway,
@@ -51,6 +52,7 @@ export async function handleGiveaway(
   request: Request,
   action:
     | "campaign"
+    | "campaigns"
     | "leaderboards"
     | "readiness"
     | "prepare"
@@ -102,6 +104,9 @@ export async function handleGiveaway(
     if (action === "campaign") {
       if (url.search) throw new AuthError("invalid_request", 400);
       data = await readCampaign(pool, token);
+    } else if (action === "campaigns") {
+      if (url.search) throw new AuthError("invalid_request", 400);
+      data = await readCampaigns(pool, token);
     } else if (action === "leaderboards")
       data = await readLeaderboards(pool, config, token, query);
     else if (action === "readiness") {

@@ -729,6 +729,7 @@ model Campaign {
   manager_designation_id String? @db.Uuid
   phone_census_id String? @db.Uuid
   phone_check_id String? @db.Uuid
+  archived_at                        DateTime?          @db.Timestamptz(6)
   current_timing_version_id          String?            @db.Uuid
   current_timing_version             SettingsVersion?   @relation("campaign_timing", fields: [current_timing_version_id], references: [id], onDelete: Restrict)
   latest_snapshot_id                 String?            @db.Uuid
@@ -736,7 +737,7 @@ model Campaign {
   reconciled_data_version            BigInt?
   id                                 String             @id @db.Uuid
   created_at                         DateTime           @default(now()) @db.Timestamptz(6)
-  station_id                         String             @unique(map: "uq_campaign_station") @db.Uuid
+  station_id                         String             @db.Uuid
   name                               String
   version                            Int
   reconciliation_required            Boolean

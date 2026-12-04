@@ -21,7 +21,7 @@ export async function invalidatePersonDependants(
   const campaigns = (
     await db.query<{ id: string; version: number; manager_cleared: boolean }>(
       `SELECT c.id,c.version,EXISTS(SELECT 1 FROM giveaway_manager_designation d JOIN admin a ON a.id=d.manager_admin_id WHERE d.id=c.manager_designation_id AND a.user_id=ANY($2::uuid[])) manager_cleared
-       FROM campaign c WHERE c.station_id=$1 ORDER BY c.id FOR UPDATE OF c`,
+       FROM campaign c WHERE c.station_id=$1 AND c.archived_at IS NULL ORDER BY c.id FOR UPDATE OF c`,
       [stationId, changedUserIds],
     )
   ).rows;
