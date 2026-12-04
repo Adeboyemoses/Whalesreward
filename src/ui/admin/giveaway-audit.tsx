@@ -32,6 +32,7 @@ import { StoredChecks } from "./checklist-outcomes";
 type AuditTab = "reconciliation" | "changes" | "sources";
 
 type StoredDraft = {
+  draftCampaignId?: string | null;
   savedId?: string | null;
   savedCampaignId?: string | null;
   reconciliationId?: string | null;
@@ -190,10 +191,15 @@ export function GiveawayAuditPage({ session }: { session: AdminSession }) {
           (read-only).
         </Notice>
       )}
-      {draft?.message &&
-        (!draft.savedCampaignId || draft.savedCampaignId === campaign?.id) && (
-          <Notice role="status">{draft.message}</Notice>
-        )}
+      {(() => {
+        const draftOwnerId = draft?.savedCampaignId ?? draft?.draftCampaignId;
+        return (
+          draft?.message &&
+          (!draftOwnerId || draftOwnerId === campaign?.id) && (
+            <Notice role="status">{draft.message}</Notice>
+          )
+        );
+      })()}
 
       {!result.busy && !result.error && !campaign && (
         <Notice tone="warning">

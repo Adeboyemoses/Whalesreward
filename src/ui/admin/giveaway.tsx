@@ -603,10 +603,10 @@ export function GiveawayPage({
     campaigns = result.data?.campaigns ?? [],
     ready = result.data?.ready ?? null,
     campaign = ready?.campaign ?? result.data?.campaign ?? null;
+  const urlCampaignId =
+    requestedCampaignId ?? (campaign?.archivedAt ? campaign.id : undefined);
   const suffixParams = new URLSearchParams();
-  if (campaign?.id) suffixParams.set("campaignId", campaign.id);
-  else if (requestedCampaignId)
-    suffixParams.set("campaignId", requestedCampaignId);
+  if (urlCampaignId) suffixParams.set("campaignId", urlCampaignId);
   if (category) suffixParams.set("category", category);
   const suffix = suffixParams.toString() ? `?${suffixParams.toString()}` : "";
   const activePreview =
@@ -1274,11 +1274,13 @@ export function GiveawayPage({
                               value={category}
                               onChange={(value) => {
                                 const q = new URLSearchParams({
-                                  campaignId: campaign.id,
+                                  ...(urlCampaignId
+                                    ? { campaignId: urlCampaignId }
+                                    : {}),
                                   ...(value ? { category: value } : {}),
                                 }).toString();
                                 router.push(
-                                  `/admin/leaderboards/finalize?${q}`,
+                                  `/admin/leaderboards/finalize${q ? `?${q}` : ""}`,
                                 );
                               }}
                             />
@@ -1526,8 +1528,8 @@ export function GiveawayPage({
                               value={category}
                               onChange={(value) => {
                                 const q = new URLSearchParams({
-                                  ...(campaign?.id
-                                    ? { campaignId: campaign.id }
+                                  ...(urlCampaignId
+                                    ? { campaignId: urlCampaignId }
                                     : {}),
                                   ...(value ? { category: value } : {}),
                                 }).toString();
